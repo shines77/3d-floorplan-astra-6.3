@@ -279,6 +279,7 @@ const block=(...dimensions)=>space.add(...dimensions)
 // Door leaves stay independent of the batched static meshes.
 function bindLeaf(item,object,w,d){
  const solid=block(0,0,w,d)
+ solid.movable=true
  function sync(){
  object.updateWorldMatrix(true,false)
  const m=object.matrixWorld.elements
@@ -289,12 +290,15 @@ function bindLeaf(item,object,w,d){
 }
 function animateTo(it,v){
  it.boundsDirty=true
- it.anim(v*v*(3-2*v))
+ if(it.max===2){
+ const half=v>=.5?.5:0,t=(v-half)*2
+ it.anim(half+.5*t*t*(3-2*t))
+ }else it.anim(v*v*(3-2*v))
  it.leaves?.forEach(l=>l.sync())
 }
 function moveLeaf(it,next){
  // Test the swept arc as well as the end pose before accepting any movement.
- const start=it.v,n=it.leaves?Math.max(1,Math.ceil(Math.abs(next-start)*32)):1
+ const start=it.v,n=it.leaves?Math.max(1,Math.ceil(Math.abs(next-start)*(it.max||1)*32)):1
  for(let i=1;i<=n;i++){
  const v=start+(next-start)*i/n
  animateTo(it,v)
@@ -372,8 +376,10 @@ function jamb(x,z,w,a,head){
 }
 function doorway(name,x,z,width,a=0,direction=-1,main=false){
  jamb(x,z,width,a,2.25)
- const p=group(x,0,z,a),w=width-.101
- const hinge=group(w/2,0,0,0,p)
+ const p=group(x,0,z,a),w=width-.12
+ // Place the pivot beyond the reveal so a clear return can fold flat.
+ const axis=group(w/2,0,direction*.15,0,p)
+ const hinge=group(0,0,-direction*.075,0,axis)
  const slab=box(-w/2,1.122,0,w,2.19,.049,main?espresso:ash,.006,hinge)
  for(const s of [-1,1]){
  box(-w+.14,1.072,s*.033,.059,.219,.021,graphite,.009,hinge)
@@ -383,7 +389,8 @@ function doorway(name,x,z,width,a=0,direction=-1,main=false){
  if(main)for(let j=1;j<9;j++)box(-.161-j*.082,1.124,s*.027,.006,2.16,.006,walnut,0,hinge)
  }
  for(let h of [.234,1.085,1.983])cyl(0,h,0,.012,.121,brass,hinge)
- const it=action(name,p,'passage',v=>hinge.rotation.y=direction*pi*.5*v)
+ const it=action(name,p,'passage',v=>axis.rotation.y=direction*it.sweep*v)
+ it.sweep=pi
  bindLeaf(it,slab,w,.059)
  passages.push(it)
 }
@@ -397,7 +404,7 @@ function sliding(name,x,z,w,a,stack=0){
  leaf.position.x=stack?s*half/2+(stack-s)*half*.5*v:s*(half*.5+(half-.055)*v)
  }
  })
- it.sliding=true
+ it.sliding=true;it.max=2
  for(let s of [-1,1]){
  const leaf=group(s*half/2,0,0,0,g)
  leaf.position.z=stack?s*.033:-.005
@@ -833,8 +840,9 @@ function toilet(x,z,a){
  box(0,.486,.069,.394,.058,.562,porcelain,.029,p)
  cyl(0,.874,-.237,.039,.01,steel,p)
 }
-function vanity(x,z,a,w,n){
- let p=group(x,0,z,a,base);shadow(x,z,w,.541,a);block(x,z,w,.553,a)
+function vanity(x,z,a,w,n,depthScale=1){
+ let p=group(x,0,z,a,base);shadow(x,z,w,.541*depthScale,a);block(x,z,w,.553*depthScale,a)
+ p.scale.z=depthScale
  box(0,.465,0,w,.621,.511,walnut,.018,p)
  for(let j=0;j<n*2;j++){
  let sx=(j-(n*2-1)*.5)*w/(n*2)
@@ -857,10 +865,11 @@ function vanity(x,z,a,w,n){
  }
  for(let j=0;j<3;j++)box(xx-.341,.854+j*.057,.04,.146,.057,.266,j===1?sand:cream,.025,p)
  let g=group(x,1.662,z,a,high)
+ g.scale.z=depthScale
  ring(xx,0,-.237,.351,.009,bulb(x>10?8:x>7?11:9),g).rotation.x=0
  let b=ring(xx,0,-.228,.323,.018,brass,g);b.rotation.x=0
  cyl(xx,0,-.231,.318,.02,mat(0xc9d8da,null,.058,.96),g).rotation.x=pi/2
- reflector(x+xx*cos(a)-.216*sin(a),1.662,z-xx*sin(a)-.216*cos(a),a,new T.CircleGeometry(.314,64))
+ reflector(x+xx*cos(a)-.216*sin(a)*depthScale,1.662,z-xx*sin(a)-.216*cos(a)*depthScale,a,new T.CircleGeometry(.314,64))
  }
 }
 function shower(x,z,a){
@@ -881,7 +890,7 @@ function shower(x,z,a){
  box(-.051,.097,-.29,.463,.004,.012,black,0,p)
 }
 toilet(.597,3.773,0);toilet(12.132,2.79,pi/2)
-vanity(1.684,3.694,0,1.012,1);vanity(1.68,5.24,pi,1.023,1);vanity(14.029,2.174,-pi/2,2.038,2)
+vanity(1.567,3.696,0,.947,1,.93);vanity(1.68,5.24,pi,1.023,1);vanity(14.029,2.174,-pi/2,2.038,2)
 shower(.581,4.976,0);shower(12.289,1.656,0)
 const tub=lathe([[0,0],[.79,0],[.85,.04],[.974,.42],[.996,.56],[.991,.592],[.974,.603],[.919,.603],[.903,.58],[.875,.422],[.768,.194],[.664,.132],[0,.123]],porcelain,base,13.227,.018,.571,72)
 tub.scale.z=.439
@@ -892,7 +901,7 @@ for(let i of [-1,0,1]){
  cyl(13.998+i*.115,1.442,.144,.039,.159,i?sage:espresso)
  cyl(13.998+i*.115,1.541,.144,.023,.033,brass)
 }
-vanity(8.001,-1.197,pi/2,.923,1);plant(10.336,0,-1.331,.738)
+vanity(7.815,-1.265,pi/2,.90,1,.79);plant(10.336,0,-1.331,.738)
 box(11.169,.467,-1.26,.793,.914,.779,porcelain,.05)
 for(let [r,z,m] of [[.292,-.862,graphite],[.239,-.839,steel],[.211,-.815,0x263841]])cyl(11.169,.441,z,r,.042,m).rotation.x=pi/2
 box(11.171,.792,-.868,.633,.094,.02,black,.01)
@@ -1264,9 +1273,24 @@ function collapse(v){
  collapsed=v;$('panel').hidden=v;$('expand').hidden=!v;document.body.classList.toggle('collapsed',v);layout(false)
  if(mode!=='walk'&&goal.r>14)overview(mode)
 }
+const stops=['关闭','半开','全开']
+function nextStop(it){
+ if(it.level===0)return 1
+ if(it.level===it.max)return it.max-1
+ return it.opening?2:0
+}
+function instruction(it){
+ return it.kind==='passage'?stops[nextStop(it)]:it.on?'关闭':'开启'
+}
+function destination(it){return it.kind==='passage'?it.level/it.max:+it.on}
 function toggle(it,value=!it.on,quiet=false){
+ if(it.kind==='passage'){
+ const next=nextStop(it)
+ it.opening=next>it.level
+ it.level=next;value=next>0
+ }
  it.on=value;it.blocked=false;dirty=true
- if(!quiet){fx(it);panel();toast(it.label+(it.on?' · 已开启':' · 已关闭'))}
+ if(!quiet){fx(it);panel();toast(it.label+' · '+(it.kind==='passage'?stops[it.level]:it.on?'已开启':'已关闭'))}
 }
 const sw=(it,i)=>'<button role="switch" aria-label="'+(it.name||it.label)+'" aria-checked="'+it.on+'" data-toggle="'+i+'" class="switch '+(it.on?'on':'')+'"></button>'
 function panel(){
@@ -1274,7 +1298,7 @@ function panel(){
  $('lights').classList.toggle('active',!kitchen&&!doorTab);$('kitchen').classList.toggle('active',kitchen&&!doorTab)
  $('passages').classList.toggle('active',doorTab)
  if(doorTab){
- c.innerHTML='<div class="sub"><span>可点击门扇或下方开关</span></div>'+passages.map((d,i)=>'<div class="row"><button class="rname" data-passage="'+i+'">'+icon('entry')+d.label+'</button>'+sw(d,i)+'</div>').join('')
+ c.innerHTML='<div class="sub"><span>点击门扇或下方按钮逐档开合</span></div>'+passages.map((d,i)=>'<div class="row"><button class="rname" data-passage="'+i+'">'+icon('entry')+d.label+'</button><button class="doorState '+(d.on?'on':'')+'" data-toggle="'+i+'" data-level="'+d.level+'" aria-checked="'+d.on+'" role="switch" title="点击'+instruction(d)+'" aria-label="'+d.label+'，当前'+stops[d.level]+'，点击'+instruction(d)+'">'+stops[d.level]+(nextStop(d)>d.level?' ›':' ‹')+'</button></div>').join('')
  c.scrollTop=sy;return
  }
  if(!kitchen){
@@ -1411,7 +1435,7 @@ function locate(x,y){
 function hover(e){
  if(e.pointerType==='touch')return
  let it=hit(e.clientX,e.clientY),i=mode==='walk'?-1:locate(e.clientX,e.clientY)
- let title=it?it.label+' · '+(it.on?'关闭':'开启'):i>=0?'进入'+rooms[i].name:''
+ let title=it?it.label+' · '+instruction(it):i>=0?'进入'+rooms[i].name:''
  let tip=$('tip');tip.hidden=!title;view.style.cursor=title?'pointer':'grab'
  tip.style.left=clamp(e.clientX,68,W-68)+'px';tip.style.top=e.clientY-44+'px';if(tip.textContent!==title)tip.textContent=title
 }
@@ -1483,6 +1507,27 @@ for(const bounds of [
  [13.227,.571,2.01,.88],[9.385,2.914,.86,.79],[11.291,1.695,.738,3.15],
  [9.952,.411,2.12,.704],[10.401,2.93,1.124,.704]
 ])block(...bounds)
+// Check the whole swing, including a clearance envelope at the handle, once
+// after all walls, sanitary fittings and furniture have been registered.
+for(const door of passages){
+ if(!door.sliding){
+ const leaf=door.leaves[0].solid
+ const handle={hx:.09,hz:.1}
+ let degrees=0
+ for(let deg=1;deg<=180;deg++){
+ door.anim(deg/180);door.leaves[0].sync()
+ const d=leaf.hx-.20
+ Object.assign(handle,{c:leaf.c,s:leaf.s,x:leaf.x-d*leaf.c,z:leaf.z+d*leaf.s})
+ if(space.obstructed(leaf)||space.obstructed(handle))break
+ degrees=deg
+ }
+ door.max=degrees===180?2:1
+ door.sweep=(door.max===2?180:Math.min(90,degrees))*pi/180
+ animateTo(door,0)
+ }
+ door.level=door.on?door.max:0
+ door.opening=door.on
+}
 function step(f,s){
  const a=goal.yaw,n=Math.hypot(f,s)
  if(!n)return
@@ -1566,12 +1611,13 @@ function frame(t){
  for(let key in goal){let diff=goal[key]-pose[key];if(Math.abs(diff)<.0003)pose[key]=goal[key];else{pose[key]+=diff*(1-Math.exp(-dt*17));smooth=true}}
  }
  for(let it of moving){
- if(it.v===+it.on)continue
+ const target=destination(it)
+ if(it.v===target)continue
  const oldV=it.v
- const rate=it.leaves?(it.kind==='passage'?1.53:2.09):5.88
- moveLeaf(it,clamp(it.v+(it.on?1:-1)*dt*rate,0,1))
+ const rate=it.leaves?(it.kind==='passage'?1.53/it.max:2.09):5.88
+ moveLeaf(it,it.v<target?Math.min(target,it.v+dt*rate):Math.max(target,it.v-dt*rate))
  if(oldV===it.v)continue
- if(it.kind==='passage'&&it.v===+it.on)sound?.latch(it)
+ if(it.kind==='passage'&&it.v===target)sound?.latch(it)
  if(it.leaves)renderer.shadowMap.needsUpdate=true
  dirty=true
  }
@@ -1600,7 +1646,7 @@ function frame(t){
  if(locked()){
  const item=hit(W/2,Ht/2)
  $('aim').classList.toggle('hot',!!item)
- const title=item?(item.on?'关闭':'开启')+item.label:''
+ const title=item?instruction(item)+item.label:''
  if($('aimText').textContent!==title)$('aimText').textContent=title
  }
 }

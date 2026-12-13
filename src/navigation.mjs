@@ -9,6 +9,19 @@ export class WalkSpace {
     return b
   }
 
+  // Separating axis test for a rotating rectangular leaf against fixed obstacles.
+  obstructed(leaf) {
+    return this.solids.some(b=>{
+      if(b.movable)return false
+      const dx=b.x-leaf.x,dz=b.z-leaf.z
+      const c=Math.abs(b.c*leaf.c+b.s*leaf.s),s=Math.abs(b.c*leaf.s-b.s*leaf.c)
+      return Math.abs(dx*b.c-dz*b.s)<b.hx+leaf.hx*c+leaf.hz*s
+        &&Math.abs(dx*b.s+dz*b.c)<b.hz+leaf.hz*c+leaf.hx*s
+        &&Math.abs(dx*leaf.c-dz*leaf.s)<leaf.hx+b.hx*c+b.hz*s
+        &&Math.abs(dx*leaf.s+dz*leaf.c)<leaf.hz+b.hz*c+b.hx*s
+    })
+  }
+
   intersects(b,x,z) {
     const dx=x-b.x,dz=z-b.z
     const u=Math.max(0,Math.abs(dx*b.c-dz*b.s)-b.hx)

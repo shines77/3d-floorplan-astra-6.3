@@ -15,15 +15,34 @@ const $=id=>document.getElementById(id),V=T.Vector3, pi=Math.PI, tau=2*pi, sin=M
 let seed=458
 const rand=()=>((seed=seed*16807%2147483647)/2147483647), pick=a=>a[Math.floor(rand()*a.length)]
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,1,.025,150)
-let soundtrack
-if(window.AudioContext)prepareMusic(duration).then(buffer=>{
+let tour=null,soundtrack
+// Let each stage paint before starting the next synchronous batch.
+async function loading(done,task){
+ const rail=$('loadRail'),total=Number(rail.getAttribute('aria-valuemax'))
+ $('loadTask').textContent=task
+ $('loadStep').textContent=Math.min(done+1,total)+' / '+total
+ rail.setAttribute('aria-valuenow',done)
+ $('loadFill').style.transform='scaleX('+done/total+')'
+ await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
+}
+function musicStatus(message,ready=false){
+ $('loadTrack').textContent=$('mixStatus').textContent=message
+ $('mixStatus').hidden=ready
+}
+if(window.AudioContext)prepareMusic(duration,bar=>musicStatus(bar<40?'后台合成配乐 · '+bar+' / 40 小节':'正在混合立体声与混响')).then(buffer=>{
+ musicStatus('演示配乐已就绪',true)
  soundtrack=buffer
  // A slow worker may finish after playback has started or the user has sought.
  if(!tour)return
  tour.transport.buffer=buffer
  $('musicSwitch').disabled=$('musicLevel').disabled=false
  if(!tour.paused)tour.transport.play(tour.time)
-}).catch(err=>console.warn('Music unavailable',err))
+}).catch(err=>{
+ musicStatus('演示配乐不可用，可继续浏览')
+ console.warn('Music unavailable',err)
+})
+else musicStatus('浏览器不支持音频，可继续浏览')
+await loading(0,'正在初始化三维引擎与光照')
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance',canvas:$('view')})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -53,6 +72,7 @@ function grain(c,v){
  for(let i=0;i<a.data.length;i+=4){let x=(rand()-.5)*v;for(let j=0;j<3;j++)a.data[i+j]+=x}
  c.putImageData(a,0,0)
 }
+await loading(1,'正在制作木纹、石材与织物')
 // The bundle contains every map, including the two panoramic backgrounds.
 const maps=__RESIDENCE_MAPS__,pending=[],loader=new T.TextureLoader()
 function photo(name,scale=1,color=true,turn=0){
@@ -280,6 +300,7 @@ function action(label,o,kind,anim){
  let item={label,o,kind,anim,on:false,v:0};moving.push(item);targets.push(o);o.userData.action=item;return item
 }
 
+await loading(2,'正在搭建墙体、门窗与隔断')
 // Envelope and openings
 function floor(x,z,w,d,m){
  // Stack the finish above the slab. A recessed edge keeps their fascias distinct.
@@ -730,6 +751,7 @@ function television(x,z,a,w,living=false){
  }
  box(0,.477,.06,w*.54,.081,.1,black,.023,p);plant(w*.403,.45,.05,.29,p)
 }
+await loading(3,'正在布置家具与厨房设备')
 // Parametric upholstery: the stuffed centre narrows to a sewn edge.
 function sheet(parent,nu,nv,w,h,point,material){
  const g=new T.PlaneGeometry(1,1,nu,nv),{position,uv}=g.attributes
@@ -1236,6 +1258,7 @@ coolLight.position.set(0,1.78,.134);fridgeBody.add(coolLight)
 const fridge=action('冰箱门',fridgeBody,'fridge',v=>{fridgeDoor.rotation.y=1.712*v;coolLight.intensity=v*.587})
 bindLeaf(fridge,coldLeaf,.849,.126)
 const devices=[faucet,...burners,fridge]
+await loading(4,'正在合并模型与建立碰撞区域')
 for(let root of [base,high,inside,cut,kTop])merge(root)
 const ground=new T.Mesh(new T.PlaneGeometry(160,160),new T.ShadowMaterial({opacity:.117}))
 ground.rotation.x=-pi/2;ground.position.y=-.28
@@ -1652,7 +1675,7 @@ view.onpointerup=e=>{
 }
 view.onpointercancel=()=>{drag=null;pointers.clear()};view.onpointerleave=()=>$('tip').hidden=true
 window.onkeydown=e=>{
- if($('displaySettings').open)return
+ if(!$('loading').hidden||$('displaySettings').open)return
  if(tour){
    if(e.code==='Escape'&&!e.repeat){
      if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
@@ -1806,7 +1829,6 @@ function renderFrame(){
  renderer.setRenderTarget(buffer);renderer.render(scene,camera)
  renderer.setRenderTarget(null);renderer.render(postScene,postCamera)
 }
-let tour=null
 const minSize=new T.Vector2(1,1)
 const display=graphics(renderer,usePost,(options,refresh)=>{
  quality=options
@@ -1914,7 +1936,7 @@ function exitDemo(){
  if(document.fullscreenElement===$('player'))document.exitFullscreen().catch(()=>{})
  tour.transport.dispose()
  if(sound)sound.volume=1
- display.mount(document.body)
+ display.mount($('workspace'))
  const s=tour.saved;tour=null;clearInput()
  document.body.classList.remove('showing');$('player').hidden=true
  ;({mode,pose,goal,smooth,kitchen,angle,room,normalFov}=s)
@@ -2061,13 +2083,32 @@ window.onresize=()=>{
  if(tour){layout(false);present(tour.time,true);return}
  if(compact.matches&&!collapsed)collapse(true);layout()}
 layout(false);environment(false);updateMap();collapse(collapsed);overview()
-Promise.all(pending).then(()=>{
+try{
+ await loading(5,'正在解码室内材质与窗景')
+ let loaded=0
+ await Promise.all(pending.map(job=>job.then(()=>{
+   $('loadTask').textContent='材质与窗景已解码 · '+(++loaded)+' / '+pending.length
+ })))
+ await loading(6,'正在编译着色器与上传贴图')
  for(const texture of slides)renderer.initTexture(texture)
  // Upload the merged flames and link their shader behind the loading screen.
  for(const b of burners)b.fire.visible=true
+ if(renderer.extensions.has('KHR_parallel_shader_compile')){
+   renderer.setRenderTarget(usePost?buffer:null)
+   const shaders=renderer.compileAsync(scene,camera)
+   renderer.setRenderTarget(null)
+   await shaders
+ }
+ await loading(7,'正在预热灶火并绘制首帧')
  drawScene(performance.now())
  for(const b of burners)b.fire.visible=false
  renderer.shadowMap.needsUpdate=dirty=true
- frame(performance.now())
+ drawScene(performance.now())
+ await loading(8,'场景已就绪')
+ $('workspace').inert=false
  $('loading').hidden=true
-}).catch(error=>{console.error(error);$('loading').textContent='无法载入内嵌材质，请使用支持 WebGL 2 的浏览器。'})
+ requestAnimationFrame(frame)
+}catch(error){
+ console.error(error)
+ $('loadTask').textContent='场景载入失败，请刷新或检查 WebGL 2 支持。'
+}

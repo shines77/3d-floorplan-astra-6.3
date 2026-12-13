@@ -8,7 +8,7 @@ const code=esbuild.buildSync({
   stdin:{contents:fs.readFileSync('src/app.js','utf8')+
     '\nObject.assign(window,{renderer,mirrors,getBuffer:()=>buffer,pass,burners,drawScene,invalidate:()=>dirty=true,space,rooms,passages,animateTo,sequenceItems,sample,duration,moveLeaf,enter,devices,hit,toggle,instruction,entryDoors,getPose:()=>pose,getSound:()=>sound})',
     resolveDir:require('path').resolve('src')},
-  bundle:true,define:{__RESIDENCE_MAPS__:JSON.stringify(maps)},write:false
+  bundle:true,format:'esm',target:'es2022',define:{__RESIDENCE_MAPS__:JSON.stringify(maps)},write:false
 }).outputFiles[0].text
 
 ;(async()=>{

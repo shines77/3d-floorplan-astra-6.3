@@ -1,5 +1,5 @@
 // Self-contained DSP shared by the export and the offline player's worker.
-export function compose(rate,duration){
+export function compose(rate,duration,onBar){
   const n=rate*duration,pcm=new Float32Array(n*2)
   const tau=Math.PI*2,beat=duration/160
   let seed=1551
@@ -45,7 +45,7 @@ export function compose(rate,duration){
        (Math.sin(w*t)+.5*Math.sin(w*t*.998)+.18*Math.sin(w*t*2.001)),midi)
      key(start+.034*j,midi,.024*vol,pan,.91)
    }
-   if(bar===39){key(start+.32,74,.063,0,1.65);break}
+   if(bar===39){key(start+.32,74,.063,0,1.65);onBar?.(40);break}
    const melody=motifs[k]
    const pattern=bar%3===0?[0,1.5,2.5,3.5]:[.5,1.5,2,3]
    for(let j=0;j<melody.length;j++){
@@ -57,6 +57,7 @@ export function compose(rate,duration){
      key(start+beat*2.5,c[2],.024*vol,-.33,.7)
      key(start+beat*3.5,c[3],.022*vol,.34,.75)
    }
+   onBar?.(bar+1)
   }
   notes.clear()
   // Short stereo reflections with distinct delays for each ear.

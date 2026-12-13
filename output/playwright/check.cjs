@@ -6,6 +6,7 @@ let p=await browser.newPage({viewport:{width:1440,height:950},offline:true})
 p.on("pageerror", e=>console.error(e))
 p.on("console", m=>{if(m.type()!=='warning'||!m.text().includes('ReadPixels'))console.log(m.type(),m.text().slice(-1600))})
 await p.goto(pathToFileURL(path.resolve('dist/index.html')).href)
+await p.waitForSelector('#loading',{state:'hidden'})
 console.log(await p.locator('body').innerText())
 const snap=async(name)=>{await p.waitForTimeout(550);await p.screenshot({path:__dirname+'/'+name+'.jpg',quality:92,timeout:18000});console.log(name)}
 for(let cmd of process.argv.slice(2)){

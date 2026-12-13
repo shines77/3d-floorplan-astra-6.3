@@ -72,6 +72,13 @@ try{
  const seek=t=>p.locator('#seek').evaluate((el,t)=>{el.value=t;el.dispatchEvent(new Event('input'))},t)
  const now=()=>p.locator('#seek').evaluate(el=>+el.value)
  await p.addInitScript(()=>{
+   window.steps=[]
+   document.addEventListener('DOMContentLoaded',()=>{
+     const rail=document.getElementById('loadRail')
+     const record=()=>steps.push(Number(rail.getAttribute('aria-valuenow')))
+     record()
+     new MutationObserver(record).observe(rail,{attributeFilter:['aria-valuenow']})
+   })
    const start=AudioBufferSourceNode.prototype.start
    window.tracks=[]
    AudioBufferSourceNode.prototype.start=function(at,offset,...rest){
@@ -85,6 +92,8 @@ try{
  })
  await p.goto(pathToFileURL(resolve('dist/index.html')).href)
  await p.waitForSelector('#loading',{state:'hidden'})
+ assert.deepEqual(await p.evaluate(()=>[...new Set(steps)]),[0,1,2,3,4,5,6,7,8])
+ assert.equal(await p.evaluate(()=>document.getElementById('workspace').inert),false)
  const read=selector=>p.locator(selector).boundingBox()
  const toggleFPS=async()=>{
    await p.keyboard.press('Control+f')

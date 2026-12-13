@@ -1774,10 +1774,10 @@ function updateTelevision(t){
  if(!livingTV.visible)return
  // In the player, derive both textures and opacity from the exact shot time, including seeks.
  const seconds=tour?tour.time-sequence[tour.shot].start:t*.001
- const period=tour?(night?2.25:2.5):5
+ const period=tour?(night?1.1:1.25):2.5
  const slide=Math.floor(seconds/period)
  const index=(slide+Number(night))%slides.length
- const fade=slide?T.MathUtils.smoothstep(seconds-slide*period,0,.72):1
+ const fade=slide?T.MathUtils.smoothstep(seconds-slide*period,0,.55):1
  const u=livingTV.material.uniforms
  if(u.current.value!==slides[index]||u.fade.value!==fade)dirty=true
  u.previous.value=slides[(index+slides.length-1)%slides.length]

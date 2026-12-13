@@ -1,6 +1,7 @@
 {
   "name": "3dscenestudio-astra",
   "version": "1.0.0",
+  "license": "CC-BY-SA-4.0",
   "description": "尊崇大三居 · 离线 3D 住宅漫游",
   "main": "dist/index.html",
   "scripts": {

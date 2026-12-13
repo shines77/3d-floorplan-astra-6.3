@@ -101,6 +101,7 @@ try{
  await toggleFPS()
  await click('#graphics')
  assert.equal(await p.inputValue('#rate'),'60')
+ assert.equal(await p.innerText('[data-tier][aria-pressed=true]'),'高级')
  for(const i of [0,1,3,2]){
    await p.locator('[data-tier]').nth(i).click()
    assert.equal(await p.locator('[data-tier]').nth(i).getAttribute('aria-pressed'),'true')
@@ -121,6 +122,7 @@ try{
  await click('#night');await click('#kitchen');await click('[data-toggle="0"]')
  await click('#demo');await p.waitForTimeout(500)
  assert(await now()>0)
+ await p.waitForFunction(()=>/^\d+\.\d FPS$/.test(document.getElementById('fps').textContent))
  assert.equal(await p.evaluate(()=>tracks[0].offset),0)
  const screen=await read('#fps')
  assert(screen.x>1100&&screen.y<75)
@@ -138,6 +140,7 @@ try{
  const frozen=await now()
  await p.waitForTimeout(360)
  assert.equal(await now(),frozen)
+ await p.waitForFunction(()=>document.getElementById('fps').textContent==='0.0 FPS · 暂停')
  const waitFull=active=>p.waitForFunction(want=>!!document.fullscreenElement===want,active,{timeout:5000})
  assert(await p.evaluate(()=>tracks.at(-1).ended))
  await click('#tourFull');await waitFull(true)
@@ -176,7 +179,7 @@ try{
    }finally{delete film.dataset.exportFps;delete c.fillText}
  },fps)
  assert.deepEqual(overlays[0],{labels:[],line:false})
- for(const i of [1,2])assert.deepEqual(overlays[i],{labels:[fps+' FPS','#'+String(fps*4+i).padStart(4,'0')],line:true})
+ for(const i of [1,2])assert.deepEqual(overlays[i],{labels:[fps.toFixed(1)+' FPS','#'+String(fps*4+i).padStart(4,'0')],line:true})
  const stove=sequence.find(s=>s.actions?.some(([id])=>id===1)).start+2.8
  await seek(stove)
  await p.screenshot({path:'output/playwright/demo.jpg',quality:93})
@@ -203,6 +206,7 @@ try{
  await click('#demo');await click('#pauseDemo');await seek(stove)
  await p.screenshot({path:'.cache/phone-film.jpg',quality:93})
  await seek(sun.start-4)
+ await p.waitForFunction(()=>document.getElementById('fps').textContent==='0.0 FPS · 暂停')
  await p.screenshot({path:'output/playwright/demo-mobile.jpg',quality:93})
  await click('#exitDemo')
  assert.deepEqual(errors,[])

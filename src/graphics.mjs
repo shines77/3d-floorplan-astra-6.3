@@ -24,7 +24,7 @@ export function graphics(renderer,post,apply){
  const panel=$('displaySettings'),fps=$('fps'),rate=$('rate'),aa=$('aa'),filter=$('filter')
  const presets=[...panel.querySelectorAll('[data-tier]')]
  const settings={tier:2,limit:60,visible:true,aa:'auto',filter:'auto'}
- let next=0,count=0,since=0
+ let next=0,stamp=0,first=0,last=0,intervals=0,reportAt=0,wasPaused=false
  for(const n of [2,4,8])if(available.includes(n))aa.add(new Option('MSAA '+n+'×',n))
  if(!post){
    aa.replaceChildren(new Option(gl.getContextAttributes().antialias?'浏览器抗锯齿':'设备不支持','auto'))
@@ -82,16 +82,27 @@ export function graphics(renderer,post,apply){
      if(stamp!==null&&settings.limit)next=stamp+1000/settings.limit
      return stamp
    },
-   rendered(){count++},
+   // Measure real refresh timestamps, not the target times returned by tick().
+   rendered(){
+     if(wasPaused||stamp<=last)return
+     if(!last||stamp-last>500){first=stamp;intervals=0}
+     else intervals++
+     last=stamp
+   },
    report(t,paused){
-     if(!since)since=t
-     if(t-since<500)return
+     stamp=t
+     if(t<reportAt&&wasPaused===!!paused)return
+     wasPaused=!!paused
+     const active=!paused&&intervals>0
      if(settings.visible){
-       const value=Math.round(1000*count/(t-since))
-       fps.textContent=paused?'0 FPS · 暂停':count?value+' FPS':'0 FPS · 静止'
-       fps.dataset.idle=String(paused||!count)
+       const value=active?1000*intervals/(last-first):0
+       fps.textContent=value.toFixed(1)+' FPS'+(paused?' · 暂停':active?'':' · 静止')
+       fps.dataset.idle=String(!active)
      }
-     since=t;count=0
+     reportAt=t+500
+     if(paused)last=0
+     first=last
+     intervals=0
    }
  }
 }

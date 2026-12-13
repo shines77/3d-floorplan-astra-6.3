@@ -90,10 +90,10 @@ export function projector(canvas){
      c.save()
      c.translate(w*.955,h*.064);c.scale(scale,scale)
      c.fillStyle='rgba(28,33,34,.78)'
-     c.beginPath();c.roundRect(-184,0,184,39,19);c.fill()
+     c.beginPath();c.roundRect(-204,0,204,39,19);c.fill()
      c.fillStyle='#83e5ac'
-     c.beginPath();c.arc(-165,19.5,4,0,Math.PI*2);c.fill()
-     write(fps+' FPS',-152,27,20,'white',600)
+     c.beginPath();c.arc(-185,19.5,4,0,Math.PI*2);c.fill()
+     write(fps.toFixed(1)+' FPS',-172,27,20,'white',600)
      c.textAlign='right'
      write('#'+String(frame).padStart(4,'0'),-18,26,18,'#ffd296',600)
      c.restore()

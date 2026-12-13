@@ -39,6 +39,25 @@ const code=esbuild.buildSync({
         check(!space.free(x,z),door.label+' must block passage')
         const full=door===passages[1]||door.sliding
         check(door.max===(full?2:1),door.label+' wrong swing limit')
+        if(!door.sliding){
+          const mount=door.o.getObjectByName('hingeMount'),slab=door.o.getObjectByName('doorLeaf')
+          const pin=mount.getWorldPosition(mount.position.clone())
+          const localPin=slab.worldToLocal(pin.clone())
+          slab.geometry.computeBoundingBox()
+          const edge=slab.geometry.boundingBox.max
+          check(Math.hypot(localPin.x-edge.x,Math.abs(localPin.z)-edge.z)<.009,door.label+' excessive hinge gap')
+          check(Math.abs(door.sweep-door.max*Math.PI/2)<1e-6,door.label+' reduced opening')
+          // A point on the rotation axis must stay fixed in both frame and slab coordinates.
+          for(let i=1;i<=90*door.max;i++){
+            door.anim(i/(90*door.max))
+            door.leaves[0].sync()
+            check(mount.getWorldPosition(pin.clone()).distanceTo(pin)<1e-6,door.label+' moving hinge pin')
+            check(slab.localToWorld(localPin.clone()).distanceTo(pin)<1e-6,door.label+' off-axis rotation')
+            check(!space.obstructed(door.leaves[0].solid),door.label+' clipped at '+i+' degrees')
+          }
+          door.anim(0)
+          door.leaves[0].sync()
+        }
         for(const level of full?[1,2,1,0,1,2]:[1,0,1]){
           check(instruction(door)===['关闭','半开','全开'][level],door.label+' wrong hint')
           toggle(door,true,true)

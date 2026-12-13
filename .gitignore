@@ -179,3 +179,6 @@ vite.config.ts.timestamp-*
 
 # Private production compose environment
 deploy/compose.env
+
+# Local full-resolution tour export (npm run video)
+/output/尊崇大三居-自动演示-1080p.mp4

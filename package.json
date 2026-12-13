@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node output/playwright/verify.cjs",
     "test:spatial": "node output/playwright/spatial.cjs",
-    "build": "node build.cjs"
+    "build": "node build.cjs",
+    "video": "node build.cjs && node tools/render.mjs && node tools/soundtrack.mjs && node tools/encode.mjs"
   },
   "keywords": [],
   "type": "commonjs",

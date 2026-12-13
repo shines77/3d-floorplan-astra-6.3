@@ -1,3 +1,4 @@
+import {ApartmentAudio} from './audio.mjs'
 import {WalkSpace} from './navigation.mjs'
 import * as T from "three"
 import {Reflector} from 'three/addons/objects/Reflector.js'
@@ -1106,46 +1107,34 @@ zoom:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6M7 10h6m-3-3v6',
 move:'M2 12h20M12 2v20M5 9l-3 3 3 3m14-6 3 3-3 3M9 5l3-3 3 3M9 19l3 3 3-3'}
 const icon=id=>'<svg aria-hidden="true" class="'+id+'" viewBox="0 0 24 24"><path d="'+paths[id]+'"/></svg>'
 document.querySelectorAll('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.i)))
-let mute=false,ac,master,noise,waterSound,gasSound,hum
-function tone(from,to,len,gain,type='sine',delay=0){
- if(!ac||mute)return
- let o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+delay;o.type=type;o.frequency.value=from
- o.frequency.exponentialRampToValueAtTime(to,t+len);g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.0001,t+len)
- o.connect(g).connect(master);o.start(t);o.stop(t+len+.01)
-}
-function hiss(hz,q){
- let src=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain()
- src.buffer=noise;src.loop=true;filter.type='bandpass';filter.frequency.value=hz;filter.Q.value=q
- gain.gain.value=0;src.connect(filter).connect(gain).connect(master);src.start();return gain.gain
-}
+let sound,mute=false,travel=0,leftFoot=false
 function initAudio(){
- if(ac){if(ac.state==='suspended')ac.resume();return}
  if(!window.AudioContext)return
- ac=new AudioContext();master=ac.createGain();master.gain.value=.56;master.connect(ac.destination)
- noise=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate);let data=noise.getChannelData(0)
- for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
- waterSound=hiss(2140,.71);gasSound=hiss(485,.68);hum=hiss(113,5)
+ if(!sound){
+ sound=new ApartmentAudio(devices)
+ sound.listen(mode==='walk',pose)
+ sound.mix(mute)
+ }
+ sound.resume()
 }
 window.addEventListener('pointerdown',initAudio,{passive:true})
 window.addEventListener('keydown',initAudio)
-function updateAudio(){
- if(!ac)return
- let t=ac.currentTime
- master.gain.setTargetAtTime(mute?0:.56,t,.018)
- waterSound.setTargetAtTime(faucet.on?.127:0,t,.045)
- gasSound.setTargetAtTime(burners.filter(b=>b.on).length*.067,t,.088)
- hum.setTargetAtTime(fridge.on?.611:0,t,.122)
-}
 function fx(it){
- if(it.kind==='gas'&&it.on)for(let i=0;i<3;i++)tone(1412,86,.065,.13,'triangle',i*.088)
- else if(it.kind==='fridge'||it.kind==='door'){
- tone(it.on?147:223,it.on?347:59,.24,.081,'triangle')
- tone(164,47,.17,.143,'sine',it.on?.05:.345)
- }else {tone(881,144,.038,.13,'triangle');tone(it.on?1200:583,214,.034,.067,'triangle',.042)}
- updateAudio()
+ sound?.effect(it)
+ sound?.mix(mute)
+}
+function footsteps(distance,x,z,yaw){
+ travel+=distance
+ if(travel<.635)return
+ travel%=.635
+ const wood=(x<3.6&&(z<3.34||z>5.62||z>4.83&&x>2.28))||x>10.44&&z>3.35
+ sound?.foot(x,z,yaw,wood,leftFoot=!leftFoot)
 }
 $('sound').onclick=()=>{
- mute=!mute;updateAudio();$('sound').innerHTML=icon(mute?'mute':'volume');$('sound').title=mute?'开启音效':'关闭音效';if(!mute)tone(578,868,.165,.063)
+ mute=!mute;sound?.mix(mute)
+ $('sound').innerHTML=icon(mute?'mute':'volume')
+ $('sound').title=mute?'开启音效':'关闭音效'
+ if(!mute)sound?.tone(578,868,.165,.063)
 }
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{toast('此浏览器暂不支持全屏')}}
 let timer
@@ -1240,7 +1229,7 @@ function overview(id='home'){
  displayMode();panel()
 }
 function enter(i,side=0){
- room=i;angle=side
+ room=i;angle=side;travel=.419
  const r=rooms[i]
  let {cx:x,cz:z,tx,tz}=r,y=1.58,pitch=.164,fov=53
  if(i===2){
@@ -1474,6 +1463,7 @@ function step(f,s){
  if(distance<1e-7)return
  // Never interpolate a straight chord through a corner after a validated move.
  pose.x=goal.x=x;pose.z=goal.z=z
+ footsteps(distance,x,z,a)
  dirty=true
 }
 // Depth-aware contact shadows, computed on the rendered geometry
@@ -1552,6 +1542,7 @@ function frame(t){
  const rate=it.leaves?(it.kind==='passage'?1.53:2.09):5.88
  moveLeaf(it,clamp(it.v+(it.on?1:-1)*dt*rate,0,1))
  if(oldV===it.v)continue
+ if(it.kind==='passage'&&it.v===+it.on)sound?.latch(it)
  if(it.leaves)renderer.shadowMap.needsUpdate=true
  dirty=true
  }
@@ -1562,6 +1553,7 @@ function frame(t){
  for(let b of burners)if(b.fire.visible){b.fire.scale.y=.961+.162*sin(t*.033)+.046*sin(t*.071);dirty=true}
  if(!dirty)return
  dirty=false
+ sound?.listen(mode==='walk',pose)
  let {x,y,z,pitch,yaw,r,fov}=pose
  camera.position.set(x+r*sin(yaw)*cos(pitch),y+r*sin(pitch),z+r*cos(yaw)*cos(pitch))
  camera.rotation.set(-pitch,mode==='walk'?-yaw:yaw,0,'YXZ')

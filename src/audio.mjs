@@ -1,4 +1,5 @@
 import {Propagation,RoomResponse,roomAt} from './acoustics.mjs'
+import {doorClip} from './door-audio.mjs'
 
 // Web Audio uses the same right-handed, metre-based coordinates as the scene.
 export class ApartmentAudio {
@@ -15,6 +16,8 @@ export class ApartmentAudio {
     const data=this.noise.getChannelData(0)
     for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
     this.sources=new Map()
+    this.doorBuffers=new Map()
+    this.playingDoors=new Map()
     const specs=[[2060,.71,.177],[441,.69,.094],[502,.67,.094],[114,4,.74]]
     this.loops=devices.map((it,i)=>{
       const [hz,q,level]=specs[i]
@@ -50,56 +53,61 @@ export class ApartmentAudio {
       voice={input,p,filter}
       this.sources.set(it,voice)
     }
-    voice.until=this.ctx.currentTime+1
-    if(it.kind!=='foot')this.place(it,voice)
+    const fresh=!(voice.until>this.ctx.currentTime)
+    voice.until=this.ctx.currentTime+1.6
+    if(it.kind!=='foot')this.place(it,voice,fresh)
     return voice.input
   }
 
-  place(it,voice){
+  place(it,voice,fresh=false){
     const {input,filter,p}=voice
     const origin=it.o.position
     const leaf=it.leaves?.[0].solid
     const point={x:leaf?.x??origin.x,z:leaf?.z??origin.z}
     const y=it.sourceY??(it.kind==='door'?origin.y+.39:it.kind==='tap'?1.05:it.kind==='gas'?1.02:1.1)
     const {x,z,gain,cutoff}=this.walk?this.field.path(point,this.pose,it):{x:0,z:-1,gain:1,cutoff:19500}
-    this.xyz(p,'position',x,this.walk?y:0,z)
+    // A short attack must start at the leaf, not travel there from the world origin.
+    this.xyz(p,'position',x,this.walk?y:0,z,fresh)
     if(voice.gain!==gain){
-      if(voice.gain===undefined)input.gain.value=gain
+      if(fresh)input.gain.cancelScheduledValues(this.ctx.currentTime).setValueAtTime(gain,this.ctx.currentTime)
       else input.gain.setTargetAtTime(gain,this.ctx.currentTime,.038)
       voice.gain=gain
     }
     if(voice.cutoff!==cutoff){
       const hz=Math.min(cutoff,this.ctx.sampleRate*.48)
-      if(voice.cutoff===undefined)filter.frequency.value=hz
+      if(fresh)filter.frequency.cancelScheduledValues(this.ctx.currentTime).setValueAtTime(hz,this.ctx.currentTime)
       else filter.frequency.setTargetAtTime(hz,this.ctx.currentTime,.039)
       voice.cutoff=cutoff
     }
   }
 
-  xyz(target,key,x,y,z){
+  xyz(target,key,x,y,z,immediate=false){
     const t=this.ctx.currentTime
     for(const [suffix,value] of [['X',x],['Y',y],['Z',z]]){
       const p=target[key+suffix]
-      if(Math.abs(p.value-value)>.0001)p.setTargetAtTime(value,t,.016)
+      if(immediate)p.cancelScheduledValues(t).setValueAtTime(value,t)
+      else if(Math.abs(p.value-value)>.0001)p.setTargetAtTime(value,t,.016)
     }
   }
 
   listen(walk,pose){
     const l=this.ctx.listener
     const {x,y,z,yaw,pitch}=pose
+    const jump=walk!==this.walk||walk&&Math.hypot(x-l.positionX.value,z-l.positionZ.value)>1
     const s=Math.sin(yaw),c=Math.cos(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch)
     this.walk=walk
     this.pose=pose
     this.reverb.enter(walk?roomAt(x,z):-1)
-    this.xyz(l,'position',...(walk?[x,y,z]:[0,0,0]))
-    this.xyz(l,'forward',...(walk?[s*cp,-sp,-c*cp]:[0,0,-1]))
-    this.xyz(l,'up',...(walk?[s*sp,cp,-c*sp]:[0,1,0]))
+    this.xyz(l,'position',...(walk?[x,y,z]:[0,0,0]),jump)
+    this.xyz(l,'forward',...(walk?[s*cp,-sp,-c*cp]:[0,0,-1]),jump)
+    this.xyz(l,'up',...(walk?[s*sp,cp,-c*sp]:[0,1,0]),jump)
     for(const [item,voice] of this.sources){
-      if(item.kind!=='foot'&&(item.on&&voice.continuous||voice.until>this.ctx.currentTime))this.place(item,voice)
+      if(item.kind!=='foot'&&(item.on&&voice.continuous||voice.until>this.ctx.currentTime))this.place(item,voice,jump)
     }
   }
 
   mix(muted){
+    if(muted)this.stopDoors()
     this.muted=muted
     const t=this.ctx.currentTime
     this.master.gain.setTargetAtTime(muted?0:.56*this.volume,t,.018)
@@ -137,19 +145,46 @@ export class ApartmentAudio {
     o.start(t);o.stop(t+len+.01)
   }
 
-  effect(it){
+  stopDoors(){
+    for(const src of this.playingDoors.values())src.stop()
+    this.playingDoors.clear()
+  }
+
+  mechanical(it,stop,seconds){
+    const kind=it.sliding?'slider':it.kind==='fridge'?'fridge':'cabinet'
+    const opening=it.sliding?it.opening:it.on
+    const key=[kind,opening,stop].join('/')
+    const c=this.ctx
+    let buffer=this.doorBuffers.get(key)
+    if(!buffer){
+      const wave=doorClip(kind,opening,stop,c.sampleRate)
+      buffer=c.createBuffer(1,wave.length,c.sampleRate)
+      buffer.copyToChannel(wave,0)
+      this.doorBuffers.set(key,buffer)
+    }
+    this.playingDoors.get(it)?.stop()
+    const src=c.createBufferSource()
+    src.buffer=buffer
+    if(seconds)src.playbackRate.value=Math.min(1.8,buffer.duration/seconds)
+    src.connect(this.source(it))
+    this.playingDoors.set(it,src)
+    src.onended=()=>{
+      if(this.playingDoors.get(it)===src)this.playingDoors.delete(it)
+    }
+    src.start()
+  }
+
+  effect(it,seconds){
     if(this.muted)return
+    if(it.sliding||it.kind==='fridge'||it.kind==='door')return this.mechanical(it,false,seconds)
     const out=this.source(it)
     if(it.kind==='passage'){
       this.burst(1800,.076,.21,out)
       this.tone(412,164,.103,.12,'triangle',0,out)
-      this.burst(it.sliding?720:286,.58,it.sliding?.234:.121,out,.047)
-      if(!it.sliding)this.tone(it.opening?201:301,it.opening?316:177,.432,.049,'triangle',.068,out)
+      this.burst(286,.58,.121,out,.047)
+      this.tone(it.opening?201:301,it.opening?316:177,.432,.049,'triangle',.068,out)
     }else if(it.kind==='gas'&&it.on){
       for(let i=0;i<3;i++)this.tone(1412,86,.065,.13,'triangle',i*.088,out)
-    }else if(it.kind==='fridge'||it.kind==='door'){
-      this.tone(it.on?147:223,it.on?347:59,.24,.081,'triangle',0,out)
-      this.tone(164,47,.17,.143,'sine',it.on?.05:.345,out)
     }else{
       this.tone(881,144,.038,.13,'triangle',0,out)
       this.tone(it.on?1200:583,214,.034,.067,'triangle',.042,out)
@@ -158,9 +193,10 @@ export class ApartmentAudio {
 
   latch(it){
     if(this.muted)return
+    if(it.sliding||it.kind==='fridge'||it.kind==='door')return this.mechanical(it,true)
     const out=this.source(it)
-    this.burst(it.sliding?940:550,.115,it.on?.079:.196,out)
-    this.tone(it.sliding?251:148,52,.239,it.on?.061:.204,'sine',0,out)
+    this.burst(550,.115,it.on?.079:.196,out)
+    this.tone(148,52,.239,it.on?.061:.204,'sine',0,out)
     if(!it.on)this.tone(612,197,.054,.082,'triangle',.028,out)
   }
 

@@ -1,3 +1,5 @@
+import {cabinetTravel} from './door-audio.mjs'
+
 // Local seconds, x, z, compass heading, downward tilt, eye height, vertical FOV.
 // Travel time excludes the final pan and the still frame. A null heading
 // joins directly to the next shot, which inherits this shot's last pose.
@@ -151,7 +153,7 @@ export function sample(time,aspect=16/9){
      detail=lights.length?'灯光开启':'灯光关闭'
    }else lights.push(...lightOrder)
    for(const [id,on,off] of actions||[]){
-     const speed=id<3?.22:.73
+     const speed=id<3?.22:cabinetTravel
      levels.set(id,{on:sceneTime>=on&&sceneTime<off,v:Math.min(clamp((sceneTime-on)/speed),clamp(1-(sceneTime-off)/speed))})
    }
    for(const [id,on,length] of doors||[])openings.set(id,clamp((sceneTime-on)/length))
@@ -167,7 +169,7 @@ export function cues(){
    for(const [id,on,off] of s.actions||[]){
      events.push({time:s.start+on,id,on:true},{time:s.start+off,id,on:false})
    }
-   for(const [door,on] of s.doors||[])if(on>=0)events.push({time:s.start+on,door,id:-2,on:true})
+   for(const [door,on,length] of s.doors||[])if(on>=0)events.push({time:s.start+on,door,length,id:-2,on:true})
    if(s.night&&!s.wide)events.push({time:s.start+1.54,id:-1,on:true})
    if(s.wide==='lights')lightOrder.forEach((_,k)=>events.push({time:s.start+lampTime(k),id:-1,on:true}))
  }

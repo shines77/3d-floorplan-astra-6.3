@@ -1323,8 +1323,10 @@ function initAudio(){
 }
 window.addEventListener('pointerdown',initAudio,{passive:true})
 window.addEventListener('keydown',initAudio)
+function motionRate(it){return it.leaves?(it.kind==='passage'?1.53/it.max:2.09):5.88}
 function fx(it){
- sound?.effect(it)
+ if(it.leaves)sound?.listen(mode==='walk',pose)
+ sound?.effect(it,it.leaves?Math.abs(destination(it)-it.v)/motionRate(it):undefined)
  sound?.mix(mute)
 }
 function footsteps(distance,x,z,yaw){
@@ -1503,6 +1505,7 @@ function toggle(it,value=!it.on,quiet=false){
  it.level=next;value=next>0
  }
  it.on=value;it.blocked=false;dirty=true
+ if(it.leaves)it.quiet=quiet
  if(!quiet){fx(it);panel();toast(itemName(it.label)+' · '+statusName(it))}
 }
 const sw=(it,i)=>'<button role="switch" aria-label="'+itemName(it.name||it.label)+'" aria-checked="'+it.on+'" data-toggle="'+i+'" class="switch '+(it.on?'on':'')+'"></button>'
@@ -1555,7 +1558,12 @@ $('content').onclick=e=>{
  }
  if('all' in d){
  let on=d.all==='1'
- if(kitchen){cabinets.forEach(it=>toggle(it,on,true));fx(cabinets[0])}
+ if(kitchen){
+   // One moving leaf represents the batch, including the final impact.
+   const first=cabinets.find(it=>it.on!==on)
+   cabinets.forEach(it=>toggle(it,on,true))
+   if(first){first.quiet=false;fx(first)}
+ }
  else {rooms.forEach(r=>r.on=on);fx(rooms[0]);updateMap()}
  }else if('toggle' in d){
  if(kitchen){let i=+d.toggle,side=[1,2,2,3][i];if(room!==2||mode!=='walk'||angle!==side&&(angle!==0||i===3))enter(2,side);toggle(devices[i]);return}
@@ -1991,6 +1999,7 @@ function exitDemo(){
  if(!tour)return
  if(document.fullscreenElement===$('player'))document.exitFullscreen().catch(()=>{})
  tour.transport.dispose()
+ sound?.stopDoors()
  if(sound)sound.volume=1
  display.mount($('workspace'))
  const s=tour.saved;tour=null;clearInput()
@@ -2012,6 +2021,7 @@ function pauseDemo(){
  demoControls()
 }
 function present(time,seeking=false){
+ if(seeking)sound?.stopDoors()
  const s=sample(time,W/Ht),prior=tour.time
  tour.time=time;tour.tvTime=s.tvTime
  const nextMode=s.stage.wide?'home':'walk'
@@ -2032,11 +2042,13 @@ function present(time,seeking=false){
  passages.forEach((it,i)=>{
    const v=s.openings.get(i)||0
    if(it.v===v)return
-   if(!seeking&&v>0&&it.v===0&&v<1){
-     it.opening=true;sound?.effect(it)
-   }
+   const previous=it.v
+   it.opening=v>previous
    it.on=v>0;it.v=v;it.level=Math.round(it.max*v)
    animateTo(it,v)
+   // Only a moving door makes sound. Cuts can snap a door straight to 0 or 1.
+   if(!seeking&&previous===0&&v>0&&v<1)sound?.effect(it,s.stage.doors?.find(([id])=>id===i)?.[2])
+   if(!seeking&&it.sliding&&previous>0&&v===1)sound?.latch(it)
    renderer.shadowMap.needsUpdate=true
  })
  sequenceItems.forEach((it,i)=>{
@@ -2048,6 +2060,7 @@ function present(time,seeking=false){
    }
    if(it.v!==v){
      it.v=v;animateTo(it,v)
+     if(!seeking&&it.leaves&&(v===0||v===1))sound?.latch(it)
      if(it.leaves)renderer.shadowMap.needsUpdate=true
    }
  })
@@ -2098,10 +2111,10 @@ function frame(t){
  const target=destination(it)
  if(it.v===target)continue
  const oldV=it.v
- const rate=it.leaves?(it.kind==='passage'?1.53/it.max:2.09):5.88
+ const rate=motionRate(it)
  moveLeaf(it,it.v<target?Math.min(target,it.v+dt*rate):Math.max(target,it.v-dt*rate))
  if(oldV===it.v)continue
- if(it.kind==='passage'&&it.v===target)sound?.latch(it)
+ if(it.leaves&&!it.quiet&&it.v===target)sound?.latch(it)
  if(it.leaves)renderer.shadowMap.needsUpdate=true
  dirty=true
  }

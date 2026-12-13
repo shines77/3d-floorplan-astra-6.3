@@ -3,11 +3,12 @@ import {chromium} from 'playwright'
 import {mkdirSync,openSync,writeSync,closeSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
+import {videoPath} from './export-paths.mjs'
 import {duration,fps} from '../src/tour.mjs'
 mkdirSync('.cache',{recursive:true})
 const frames=Math.round(duration*fps)
 const browser=await chromium.launch({channel:'msedge',args:['--enable-gpu','--use-angle=d3d11','--ignore-gpu-blocklist','--disable-background-timer-throttling']})
-const fd=openSync('.cache/tour-v2.h264','w')
+const fd=openSync(videoPath,'w')
 try{
  const page=await browser.newPage({offline:true,viewport:{width:1920,height:1080}})
  page.on('pageerror',e=>console.error(e))
@@ -19,6 +20,7 @@ try{
  await page.click('#pauseDemo')
  await page.evaluate(async({fps,frames})=>{
    const film=document.querySelector('#film'),seek=document.querySelector('#seek')
+   film.dataset.exportFps=String(fps)
    const config={codec:'avc1.640028',width:1920,height:1080,bitrate:32000000,
      framerate:fps,avc:{format:'annexb'},latencyMode:'realtime'}
    if(film.width!==1920||film.height!==1080||!(await VideoEncoder.isConfigSupported(config)).supported)

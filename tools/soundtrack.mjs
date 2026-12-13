@@ -1,4 +1,5 @@
 // Original instrumental bed and synchronised foley for the MP4.
+import {audioPath} from './export-paths.mjs'
 import {duration,cues} from '../src/tour.mjs'
 import {writeFileSync} from 'node:fs'
 import {compose} from '../src/score.mjs'
@@ -37,4 +38,4 @@ for(const {time,id,on,door} of tap){
  if(id<1)voice(time,.09,pan,id<0?.044:.078,t=>Math.exp(-t*60)*(.74*noise()+Math.sin(tau*769*t)))
 }
 finish()
-writeFileSync('.cache/tour-v2.f32',new Uint8Array(pcm.buffer))
+writeFileSync(audioPath,new Uint8Array(pcm.buffer))

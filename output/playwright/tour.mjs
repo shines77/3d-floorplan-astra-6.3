@@ -136,6 +136,26 @@ try{
    const name=await p.locator('#film').getAttribute('aria-label')
    assert(name.startsWith((i+1)+'/'+sequence.length+' ')&&name.endsWith(s.name),name)
  }
+ // Compare individual frames through the exporter path without encoding a video.
+ assert(await p.locator('#seek').isVisible())
+ const overlays=await p.evaluate(fps=>{
+   const film=document.getElementById('film'),seek=document.getElementById('seek')
+   const c=film.getContext('2d'),draw=c.fillText,labels=[]
+   c.fillText=function(text,...args){labels.push(text);draw.call(this,text,...args)}
+   function inspect(frame){
+     labels.length=0
+     seek.value=frame/fps;seek.dispatchEvent(new Event('input'))
+     const pixel=c.getImageData(10,film.height-1,1,1).data
+     return {labels:labels.filter(text=>/FPS|^#/.test(text)),line:pixel[0]===234&&pixel[1]===170&&pixel[2]===99}
+   }
+   try{
+     const web=inspect(fps*4)
+     film.dataset.exportFps=String(fps)
+     return [web,inspect(fps*4),inspect(fps*4+1)]
+   }finally{delete film.dataset.exportFps;delete c.fillText}
+ },fps)
+ assert.deepEqual(overlays[0],{labels:[],line:false})
+ for(const i of [1,2])assert.deepEqual(overlays[i],{labels:[fps+' FPS','#'+String(fps*4+i).padStart(4,'0')],line:true})
  const stove=sequence.find(s=>s.actions?.some(([id])=>id===1)).start+2.8
  await seek(stove)
  await p.screenshot({path:'output/playwright/demo.jpg',quality:93})

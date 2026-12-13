@@ -1,11 +1,11 @@
 import {execFileSync} from 'node:child_process'
 import {mkdirSync} from 'node:fs'
+import {audioPath,videoPath,moviePath as file} from './export-paths.mjs'
 import {duration,fps} from '../src/tour.mjs'
 mkdirSync('output',{recursive:true})
-const file='output/尊崇大三居-自动演示-v2-1080p30.mp4'
 execFileSync('ffmpeg',[
- '-hide_banner','-loglevel','warning','-y','-r',String(fps),'-f','h264','-i','.cache/tour-v2.h264',
- '-f','f32le','-ar','48000','-ac','2','-i','.cache/tour-v2.f32',
+ '-hide_banner','-loglevel','warning','-y','-r',String(fps),'-f','h264','-i',videoPath,
+ '-f','f32le','-ar','48000','-ac','2','-i',audioPath,
  '-c:v','libx264','-threads','6','-preset','fast','-crf','17','-pix_fmt','yuv420p',
  '-maxrate','12M','-bufsize','24M','-g',String(2*fps),'-r',String(fps),
  '-af','loudnorm=I=-18:TP=-2:LRA=10','-ar','48000','-c:a','aac','-b:a','192k',

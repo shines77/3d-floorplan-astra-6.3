@@ -113,6 +113,18 @@ body #player #fps{top:5.9%;right:4.5%;left:auto;bottom:auto;transform:none}
 #tourKeys #tourGraphics{padding:0 9px}
 @media(max-width:430px){.brand{gap:3px}.meta{font-size:9px}.top{gap:3px}.round{width:31px;height:31px}h1{font-size:16px}#tourKeys #tourGraphics{padding:0 5px}}
 @media(max-width:355px){.meta{display:none}.top .round{width:28px;height:28px}}
+#mixPanel{position:absolute;right:0;bottom:calc(100% + 12px);width:min(298px,92vw);padding:16px 18px;color:#fff;background:#192022f5;border:1px solid #ffffff2e;border-radius:19px;box-shadow:0 8px 32px #1113}
+#mixPanel .bus{display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:center;font-size:13px}
+#mixPanel .bus+.bus{margin-top:15px}
+#mixPanel input{width:100%;margin:0;accent-color:#efae63;cursor:pointer;grid-column:1/-1}
+#mixPanel output{font-variant-numeric:tabular-nums;color:#ffca8e;font-size:12px}
+#tourKeys #mixPanel button{justify-self:start;height:25px;gap:10px;padding:0 6px}
+#tourKeys #mixPanel button[aria-pressed=false]{color:#aeb4b6}
+#tourKeys #mixToggle{padding:0 9px}
+#mixToggle[aria-expanded=true]{color:#ffca8e;background:#ffffff18}
+@media(max-width:560px){#mixPanel{right:50%;transform:translateX(50%)}#tourKeys #mixToggle{padding:0 5px}}
+@media(max-width:560px) and (orientation:portrait){#mixPanel{bottom:calc(88dvh - 202px)}}
+@media(max-height:510px) and (orientation:landscape){#mixPanel{bottom:auto;top:calc(100% + 9px);max-height:65vh;overflow:auto}}
 </style></head>
 <body><canvas id="view" tabindex="0" aria-label="三维住宅"></canvas>
 <header><div class="brand"><svg class="logo" viewBox="0 0 48 48"><path d="M4 16 24 5l20 11v19L24 46 4 35Z" stroke="none" fill="#303635"/><path d="m4 16 20 11 20-11-20-11Z" stroke="none" fill="#e69a50"/><path d="m12 20 12-6.5L36 20m-12 7v19m-12-25v9l12 6.5 12-6.5v-9" stroke="#fff" stroke-width="2.2"/></svg><div><h1>尊崇大三居</h1><div class="meta">154.8 m²<i></i>3室2厅2卫<i></i>现代风格</div></div></div>
@@ -131,7 +143,12 @@ body #player #fps{top:5.9%;right:4.5%;left:auto;bottom:auto;transform:none}
 <div id="overlay" hidden><img id="blueprint" alt="尊崇大三居户型平面图" src="data:image/jpeg;base64,@plan"><button id="close" class="layer round" data-i="close" title="关闭原图"></button></div>
 <section id="player" aria-label="自动演示" hidden>
 <canvas id="film"></canvas>
-<div id="tourKeys"><span id="tourClock"></span><button id="pauseDemo"></button><button id="tourAudio" title="音效"></button><button id="tourGraphics" data-i="graphics" title="图像设置" aria-label="图像设置"></button><button id="tourFull" title="全屏"></button><button id="exitDemo" data-i="close" title="退出演示 (Esc)">退出</button></div>
+<div id="tourKeys"><span id="tourClock"></span><button id="pauseDemo"></button><button id="tourAudio" title="音效"></button><button id="mixToggle" title="音乐与音效" data-i="music" aria-label="音乐与音效" aria-controls="mixPanel" aria-expanded="false"></button>
+<div id="mixPanel" hidden>
+<div class="bus"><button id="musicSwitch" aria-pressed="true">背景音乐</button><output id="musicValue" for="musicLevel"></output><input id="musicLevel" aria-label="背景音乐音量" type="range" min="0" max="100" value="65"></div>
+<div class="bus"><button id="fxSwitch" aria-pressed="true">场景音效</button><output id="fxValue" for="fxLevel"></output><input id="fxLevel" aria-label="场景音效音量" type="range" min="0" max="100" value="85"></div>
+</div>
+<button id="tourGraphics" data-i="graphics" title="图像设置" aria-label="图像设置"></button><button id="tourFull" title="全屏"></button><button id="exitDemo" data-i="close" title="退出演示 (Esc)">退出</button></div>
 <input id="seek" type="range" aria-label="演示进度" min="0" step="any" value="0">
 </section>
 <div id="fps" hidden>– FPS</div>

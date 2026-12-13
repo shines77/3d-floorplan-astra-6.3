@@ -1,4 +1,5 @@
 import {sample,sequence,duration} from './tour.mjs'
+import {prepareMusic,Transport} from './music.mjs'
 import {graphics} from './graphics.mjs'
 import {panorama} from './gallery.mjs'
 import {projector} from './film.mjs'
@@ -14,6 +15,8 @@ const $=id=>document.getElementById(id),V=T.Vector3, pi=Math.PI, tau=2*pi, sin=M
 let seed=458
 const rand=()=>((seed=seed*16807%2147483647)/2147483647), pick=a=>a[Math.floor(rand()*a.length)]
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,1,.025,150)
+let soundtrack
+const musicReady=window.AudioContext&&prepareMusic(duration).then(buffer=>{soundtrack=buffer}).catch(err=>console.warn('Music unavailable',err))
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance',canvas:$('view')})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -1206,6 +1209,7 @@ let shade=new T.Mesh(new T.PlaneGeometry(16,16),new T.MeshBasicMaterial({map:tex
 shade.renderOrder=-1;shade.position.set(7.2,-.25,5);shade.rotation.x=-pi/2;scene.add(shade)
 
 const paths={
+music:'M9 18V6l11-2v12M9 9l11-2M9 18a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0M20 16a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0',
 graphics:'M3 4h18v13H3ZM8 21h8m-4-4v4M6 13l4-5 3 3 2-2 3 4',
 play:'M6 4l13 8-13 8z',pause:'M8 5v14M16 5v14',
 sun:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
@@ -1261,10 +1265,10 @@ function footsteps(distance,x,z,yaw){
  sound?.foot(x,z,yaw,wood,leftFoot=!leftFoot)
 }
 $('sound').onclick=()=>{
- mute=!mute;sound?.mix(mute)
+ mute=!mute;sound?.mix(mute||tour?.paused)
  $('sound').innerHTML=icon(mute?'mute':'volume')
  $('sound').title=mute?'开启音效':'关闭音效'
- if(!mute)sound?.tone(578,868,.165,.063)
+ if(!mute&&!tour)sound?.tone(578,868,.165,.063)
 }
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{toast('此浏览器暂不支持全屏')}}
 let timer
@@ -1782,6 +1786,33 @@ $('displaySettings').addEventListener('close',clearInput)
 const sequenceItems=[...devices,...cabinets]
 const clockText=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const labels=rooms.map(r=>r.name)
+let musicOn=true
+function mixPanel(open){
+ $('mixPanel').hidden=!open
+ $('mixToggle').setAttribute('aria-expanded',String(open))
+}
+function mixAudio(){
+ const bg=+$('musicLevel').value,fx=+$('fxLevel').value
+ $('musicValue').textContent=bg+'%'
+ $('fxValue').textContent=fx+'%'
+ tour.transport.volume(musicOn?bg/100:0)
+ if(sound){
+   sound.volume=fx/100
+   sound.mix(mute||tour.paused)
+ }
+ for(const [id,name,on] of [['musicSwitch','背景音乐',musicOn],['fxSwitch','场景音效',!mute]]){
+   const b=$(id)
+   b.innerHTML=icon(on?'volume':'mute')+name
+   b.setAttribute('aria-pressed',String(on))
+   b.title=(on?'关闭':'开启')+name
+ }
+}
+$('mixToggle').onclick=()=>mixPanel($('mixPanel').hidden)
+$('musicSwitch').onclick=()=>{musicOn=!musicOn;mixAudio()}
+$('musicLevel').oninput=$('fxLevel').oninput=mixAudio
+$('player').addEventListener('pointerdown',e=>{
+ if(!e.target.closest('#mixPanel,#mixToggle'))mixPanel(false)
+})
 function demoControls(){
  const ended=tour.time>=duration
  $('pauseDemo').innerHTML=icon(tour.paused?'play':'pause')+(ended?'重播':tour.paused?'继续':'暂停')
@@ -1812,7 +1843,9 @@ function startDemo(){
  initAudio();clearInput()
  const saved={mode,pose:{...pose},goal:{...goal},smooth,night,kitchen,angle,room,normalFov,
   lights:rooms.map(r=>r.on),states:moving.map(({v,on,level,opening,blocked})=>({v,on,level,opening,blocked}))}
- tour={saved,time:0,paused:false,stamp:performance.now(),draw:projector($('film'))}
+ tour={saved,time:0,paused:false,transport:new Transport(sound?.ctx,soundtrack),draw:projector($('film'))}
+ $('musicSwitch').disabled=$('musicLevel').disabled=!soundtrack
+ mixPanel(false);mixAudio()
  display.mount($('player'))
  $('player').hidden=false;document.body.classList.add('showing')
  $('seek').max=duration
@@ -1824,12 +1857,14 @@ function startDemo(){
    animateTo(it,v)
  }
  kitchen=false;mode='home';displayMode();layout(false)
- demoControls();present(0,true)
+ demoControls();present(0,true);tour.transport.play(0)
  $('pauseDemo').focus({preventScroll:true})
 }
 function exitDemo(){
  if(!tour)return
  if(document.fullscreenElement===$('player'))document.exitFullscreen().catch(()=>{})
+ tour.transport.dispose()
+ if(sound)sound.volume=1
  display.mount(document.body)
  const s=tour.saved;tour=null;clearInput()
  document.body.classList.remove('showing');$('player').hidden=true
@@ -1844,7 +1879,9 @@ function pauseDemo(){
  if(!tour)return
  if(tour.time>=duration){tour.paused=false;present(0,true)}
  else tour.paused=!tour.paused
- tour.stamp=performance.now();sound?.mix(mute||tour.paused)
+ if(tour.paused)tour.transport.stop()
+ else tour.transport.play(tour.time)
+ sound?.mix(mute||tour.paused)
  demoControls()
 }
 function present(time,seeking=false){
@@ -1887,7 +1924,7 @@ function present(time,seeking=false){
      if(it.leaves)renderer.shadowMap.needsUpdate=true
    }
  })
- if(time>=duration){tour.paused=true;demoControls()}
+ if(time>=duration){tour.paused=true;tour.transport.stop();demoControls()}
  if(changed||seeking||tour.paused)sound?.mix(mute||tour.paused)
  drawScene(time*1000)
  tour.draw(view,s,labels,innerWidth<innerHeight?innerHeight/innerWidth:0,$('blueprint'))
@@ -1902,10 +1939,10 @@ function present(time,seeking=false){
 $('demo').onclick=startDemo
 $('pauseDemo').onclick=pauseDemo
 $('exitDemo').onclick=exitDemo
-$('tourAudio').onclick=()=>{$('sound').click();sound?.mix(mute||tour.paused);demoControls()}
+$('fxSwitch').onclick=$('tourAudio').onclick=()=>{$('sound').click();mixAudio();demoControls()}
 $('seek').oninput=e=>{
- tour.stamp=performance.now()
  present(+e.target.value,true);demoControls()
+ if(!tour.paused)tour.transport.play(tour.time)
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&tour&&!tour.paused)pauseDemo()})
 function frame(t){
@@ -1914,9 +1951,7 @@ function frame(t){
  if(!display.due(t))return
  let dt=Math.max(0,Math.min(.09,(t-last)/1000));last=t
  if(tour){
-   const seconds=Math.max(0,(t-tour.stamp)/1000)
-   tour.stamp=t
-   if(!tour.paused)present(Math.min(duration,tour.time+seconds))
+   if(!tour.paused)present(clamp(tour.transport.position(),0,duration))
    return
  }
  if(mode==='walk'&&$('overlay').hidden){
@@ -1975,7 +2010,7 @@ window.onresize=()=>{
  if(tour){layout(false);present(tour.time,true);return}
  if(compact.matches&&!collapsed)collapse(true);layout()}
 layout(false);environment(false);updateMap();collapse(collapsed);overview()
-Promise.all(pending).then(()=>{
+Promise.all([...pending,musicReady]).then(()=>{
  // Upload the merged flames and link their shader behind the loading screen.
  for(const b of burners)b.fire.visible=true
  drawScene(performance.now())

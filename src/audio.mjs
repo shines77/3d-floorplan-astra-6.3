@@ -5,6 +5,7 @@ export class ApartmentAudio {
   constructor(devices,rooms,doors,walls){
     this.ctx=new AudioContext()
     const c=this.ctx
+    this.volume=1
     this.master=c.createGain()
     this.master.gain.value=.56
     this.master.connect(c.destination)
@@ -101,7 +102,7 @@ export class ApartmentAudio {
   mix(muted){
     this.muted=muted
     const t=this.ctx.currentTime
-    this.master.gain.setTargetAtTime(muted?0:.56,t,.018)
+    this.master.gain.setTargetAtTime(muted?0:.56*this.volume,t,.018)
     for(const {it,gain,level} of this.loops)gain.setTargetAtTime(it.on?level:0,t,.052)
   }
 

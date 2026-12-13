@@ -54,7 +54,7 @@ Select the sink, cooktop or refrigerator for a closer view. Both burners, the re
 
 ### Watch the day turn to night
 
-The 25-stage browser preview runs for about **2 minutes and 37 seconds**. It starts above the apartment, moves through doors that open on approach and demonstrates the kitchen controls. The camera holds for one second before continuing from the entryway to the living room, from the dining room to the kitchen and from the walk-in closet to the en suite. Other interior and balcony shots end with a two-second horizontal pan and a half-second hold. At night the rooms light up in sequence. The closing shot returns to a daylight view from above and fades into the original plan.
+The 25-stage browser preview runs for about **2 minutes and 41 seconds**. It starts above the apartment, moves through doors that open on approach and demonstrates the kitchen controls. The camera moves straight from the entryway into the living room. It pauses for 0.8 seconds between the dining room and kitchen and between the walk-in closet and en suite. Only the captions fade at these three transitions. Other interior and balcony shots end with a two-second horizontal pan and a 0.8-second hold. At night the rooms light up in sequence. The closing shot returns to a daylight view from above and fades into the original plan.
 
 ![Stage 19 of the tour with the living room illuminated at night, TV on and player controls visible](screenshots/astra-night.en.jpg)
 

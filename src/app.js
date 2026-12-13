@@ -33,42 +33,45 @@ function grain(c,v){
  for(let i=0;i<a.data.length;i+=4){let x=(rand()-.5)*v;for(let j=0;j<3;j++)a.data[i+j]+=x}
  c.putImageData(a,0,0)
 }
-function texture(kind){
- const c=canvas(1024),wood=kind==='wood'||kind==='floor'
- c.fillStyle='#fdfbf9';c.fillRect(0,0,1024,1024)
- if(wood){
- for(let i=0;i<5300;i++){
- let y=rand()*1024,f=rand()*tau
- c.beginPath()
- for(let x=0;x<=1024;x+=8)c.lineTo(x,y+sin(x*.00614+f)*3+sin(x*.02454+y*.04)*1.3+sin(x*.049+y)*.6)
- c.strokeStyle='rgba(95,49,17,'+rand()*.145+')';c.lineWidth=rand()*1.65;c.stroke()
- }
- if(kind==='floor')for(let y=0;y<1024;y+=128){
- for(let x=-512+pick([0,128,256,384]);x<1024;x+=512){
- c.fillStyle='rgba(117,67,17,'+rand()*.19+')';c.fillRect(x,y,512,128)
- c.strokeStyle='#997856a0';c.lineWidth=2.5;c.strokeRect(x,y,512,128)
- }}
- }else if(kind==='linen'){
- for(let i=0;i<1024;i+=3){
- c.fillStyle='rgba(50,33,11,'+rand()*.22+')';c.fillRect(i,0,1,1024);c.fillRect(0,i,1024,1)
- }
- }else{
- for(let n=4;n<=512;n*=2){
- let a=canvas(n);a.fillStyle='#eee8df';a.fillRect(0,0,n,n);grain(a,75)
- c.globalAlpha=.13;c.drawImage(a.canvas,0,0,1024,1024)
+// The bundle contains every map, including the two panoramic backgrounds.
+const maps=__RESIDENCE_MAPS__,pending=[],loader=new T.TextureLoader()
+function photo(name,scale=1,color=true,turn=0){
+ let t
+ pending.push(new Promise((ok,fail)=>{t=loader.load(maps[name],ok,undefined,fail)}))
+ t.wrapS=t.wrapT=T.RepeatWrapping
+ t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
+ if(color)t.colorSpace=T.SRGBColorSpace
+ t.repeat.set(scale,scale);t.rotation=turn
+ return t
+}
+const linen=photo('cotton_nor',2.25,false),check=photo('weave_diff',1.45)
+function stoneMap(tiled){
+ const c=canvas(1024)
+ c.fillStyle='#fdfcfb';c.fillRect(0,0,1024,1024)
+ for(let n=4;n<=256;n*=2){
+ let a=canvas(n);a.fillStyle='#e6e1db';a.fillRect(0,0,n,n);grain(a,110)
+ c.globalAlpha=.122;c.drawImage(a.canvas,0,0,1024,1024)
  }
  c.globalAlpha=1
- for(let i=0;i<42;i++){
- let y=rand()*1500
- c.beginPath();for(let x=0;x<1050;x+=4){y+=rand()*9-6.5;c.lineTo(x,y+sin(x*.02)*12)}
- c.lineWidth=rand()*3;c.strokeStyle=pick(['#827a7417','#ffffff66']);c.stroke()
+ for(let i=0;i<36;i++){
+ let x=rand()*1024,y=rand()*1024,dr=rand()*1.2-.97,dx=rand()>.5?1:-1
+ c.beginPath();c.moveTo(x,y)
+ for(let j=0;j<120;j++){
+ x+=dx*(1+rand()*5);y+=dr*3+(rand()-.5)*8;dr=dr*.978+(rand()-.5)*.34
+ c.lineTo(x,y)
  }
- if(kind==='tile'){c.strokeStyle='#898278a0';c.lineWidth=3;for(let x=0;x<1024;x+=512)for(let y=0;y<1024;y+=512)c.strokeRect(x,y,512,512)}
+ for(let w of [12,4,1.5,.8]){
+ c.lineWidth=w;c.strokeStyle=i%3?'rgba(101,91,85,'+((tiled?.059:.18)/Math.sqrt(w))+')':'#ffffff47';c.stroke()
  }
- grain(c,kind==='linen'?40:10)
- return tex(c,kind==='tile'?.57:kind==='floor'?.45:kind==='linen'?1.7:.75)
+ }
+ if(tiled){
+ for(let x=0;x<1024;x+=512)for(let y=0;y<1024;y+=512){
+ c.strokeStyle='#ada69b';c.lineWidth=1.34;c.strokeRect(x,y,512,512)
+ }}
+ grain(c,9)
+ return tex(c,tiled?.49:.52)
 }
-const woodTex=texture('wood'),floorTex=texture('floor'),linen=texture('linen'),tileTex=texture('tile'),marble=texture('marble')
+const tileTex=stoneMap(true),marble=stoneMap(false)
 const ao=canvas(1024),zones=canvas(512),occlusion={value:tex(ao,0,false)},lighting={value:tex(zones,0,false)},lampPower={value:.72}
 ao.fillStyle='white';ao.fillRect(0,0,1024,1024)
 function paint(c,x,z,w,d,blur,color,rot=0){
@@ -141,9 +144,32 @@ function material(m){if(m.isMaterial)return m;if(!cache.has(m))cache.set(m,mat(m
 function bulb(i,col=0xffe6ac){
  let m=mat(0xfff2d1);m.emissive.set(col);rooms[i].lamps.push(m);return m
 }
-const oak=mat(0xdba977,woodTex),walnut=mat(0x956848,woodTex),espresso=mat(0x573a2b,woodTex),ash=mat(0xeac9a0,woodTex),plank=mat(0xe7bf90,floorTex),tile=mat(0xf4eee4,tileTex,.36),slate=mat(0xb5bdb9,tileTex,.48),stone=mat(0xf9f5ef,marble,.28),trav=mat(0xdbc9af,marble,.51),wall=0xf3eee5,black=0x282d30,graphite=0x43494a,brass=mat(0xd8a260,null,.28,.76),steel=mat(0xced3d2,null,.19,.86),porcelain=mat(0xfffcf7,null,.21),glass=mat(0x9fd2db,null,.14,.25)
-glass.transparent=true;glass.opacity=.29;glass.depthWrite=false;glass.side=T.DoubleSide
-const cloth=c=>mat(c,linen,.93),cream=cloth(0xfff8eb),sand=cloth(0xdfcdb4),cognac=cloth(0xbf7041),sage=cloth(0x7b9387),navy=cloth(0x344f58),charcoal=cloth(0x595755),white=0xfffcf8
+function finish(c,id,scale,rough,bump,turn=0){
+ const m=mat(c,photo(id+'_diff',scale,true,turn),rough)
+ m.normalMap=photo(id+'_nor',scale,false,turn)
+ m.normalScale.setScalar(bump)
+ return m
+}
+const oak=finish(0xffffff,'oak',.592,.48,.42)
+const walnut=finish(0xc99975,'walnut',.74,.444,.32,pi/2)
+const espresso=finish(0x8d715f,'walnut',.715,.513,.27)
+const ash=finish(0xffffff,'oak',.5,.46,.24)
+ash.color.multiplyScalar(1.35)
+const plank=finish(0xfffdf7,'planks',.53,.835,.64)
+plank.color.multiplyScalar(1.61);plank.roughnessMap=photo('planks_rough',.53,false)
+const tile=mat(0xe3dcd0,tileTex,.36),slate=finish(0xcdddec,'bath',.6,.45,.42)
+const stone=mat(0xf5f3ee,marble,.285),trav=mat(0xd8cbb9,marble,.48)
+const wall=mat(0xefece5,null,.92),black=0x222526,graphite=0x393e40
+const brass=mat(0xc49768,null,.31,.84),steel=mat(0xe1e5e4,null,.206,.94)
+const porcelain=mat(0xfffcf7,null,.215),glass=mat(0xb6d8e0,null,.122,.34)
+glass.transparent=true;glass.opacity=.165;glass.depthWrite=false;glass.side=T.DoubleSide
+function cloth(c,map=null){
+ let m=mat(c,map,.94)
+ m.normalMap=linen;m.normalScale.setScalar(.54)
+ return m
+}
+const cream=cloth(0xf6efe1),sand=cloth(0xcfbda6),cognac=cloth(0xa96742),sage=cloth(0x829084),navy=cloth(0x3f5356),charcoal=cloth(0x595755),white=0xfffcf8
+const checks=cloth(0xf5ead8,check)
 function group(x=0,y=0,z=0,a=0,p=scene){
  let o=new T.Group();p.add(o);o.position.set(x,y,z);o.rotation.y=a;return o
 }
@@ -189,6 +215,11 @@ function merge(root){
  root.traverse(o=>{if(o.isMesh){
  let g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()
  g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld))
+ if(o.material===oak||o.material===walnut||o.material===ash||o.material===espresso){
+ const uv=g.attributes.uv,q=o.matrixWorld.elements
+ const du=q[12]*.537+q[13]*.131+q[14]*.347
+ for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)+du)
+ }
  if(!groups.has(o.material))groups.set(o.material,[])
  groups.get(o.material).push(g)
  }})
@@ -531,7 +562,7 @@ box(11.289,.498,-.383,.643,.979,.609,ash,.013);box(11.289,1.002,-.383,.662,.061,
 plant(11.289,1.038,-.383,.417)
 
 // Kitchen joinery
-const fronts=mat(0x66766e,woodTex,.46),enamel=mat(0xf5f1e7,null,.3),hob=mat(0x171e21,null,.16,.27)
+const fronts=mat(0x4c5c55,null,.438),enamel=mat(0xf5f1e7,null,.3),hob=mat(0x171e21,null,.16,.27)
 const cabinets=[]
 function cupboard(x,z,a,w,n,upper=false,sink=false,signs=[]){
  const h=upper?.822:.765,d=upper?.355:.607,y=upper?1.589:.085
@@ -772,29 +803,27 @@ function toast(text){
 // View and input
 const compact=matchMedia('(max-width:820px),(max-height:570px)')
 let night=false,kitchen=false,mode='home',room=0,angle=0,collapsed=compact.matches,dirty=true
-const pano=canvas(1536),outTex=tex(pano,0)
-let skyline=new T.Mesh(new T.CylinderGeometry(50,50,68,96,1,true),new T.MeshBasicMaterial({map:outTex,side:T.BackSide,toneMapped:false}))
-skyline.position.set(7,0,4);scene.add(skyline)
+const exterior=[photo('day'),photo('night')]
+// Use the skyline band on both facades.
+const skyline=new T.Mesh(new T.CylinderGeometry(45,45,104,128,1,true),new T.ShaderMaterial({
+ side:T.BackSide,depthWrite:false,uniforms:{viewMap:{value:exterior[0]},dusk:{value:0}},
+ vertexShader:`varying vec2 st;
+ void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec2 st;uniform sampler2D viewMap;uniform float dusk;
+ void main(){
+ float az=abs(fract(st.x+.25)-.5);
+ vec2 dayUV=vec2(.69+(az-.25)*.72,.472+.118*tanh((st.y-.48)*4.2));
+ vec2 nightUV=vec2(.546+(az-.25)*1.27,.585+.169*tanh((st.y-.5)*3.2));
+ vec3 outdoor=texture2D(viewMap,mix(dayUV,nightUV,dusk)).rgb;
+ vec3 col=mix(outdoor*1.38+vec3(.096,.13,.154),outdoor*.68+vec3(.003,.008,.023),dusk);
+ gl_FragColor=vec4(col,1.);
+ #include <colorspace_fragment>
+ }`
+}))
+skyline.position.set(7,1.5,4);scene.add(skyline)
 function environment(dark){
  night=dark
- const c=pano,g=c.createLinearGradient(0,0,0,790)
- g.addColorStop(0,dark?'#07111e':'#76b4d8');g.addColorStop(1,dark?'#334664':'#f6f4df')
- c.fillStyle=g;c.fillRect(0,0,1536,1536)
- for(let j=0;j<3;j++){
- for(let x=0;x<1536;){
- let y=706+rand()*92+j*37,w=15+rand()*37
- c.fillStyle=(dark?['#283550','#213047','#192637']:['#cad5d7','#b1c8cb','#94aeb1'])[j]
- c.fillRect(x,y,w,800)
- for(let xx=x+3;xx<x+w-5;xx+=7)for(let yy=y+5;yy<910;yy+=9){
- c.fillStyle=dark?(rand()>.65?'#ffe4a1':'#172135'):'#e0ebea';c.fillRect(xx,yy,4,5)
- }
- x+=w+rand()*7
- }}
- for(let i=0;i<1600;i++){
- c.fillStyle=pick(dark?['#192d32','#203438','#243d39']:['#899b71','#9fb375','#a1b694','#6f946e'])
- c.beginPath();c.arc(rand()*1536,831+rand()*291,18+rand()*41,0,tau);c.fill()
- }
- outTex.needsUpdate=true
+ skyline.material.uniforms.viewMap.value=exterior[+dark];skyline.material.uniforms.dusk.value=+dark
  document.body.classList.toggle('night',dark);$('night').classList.toggle('active',dark);$('day').classList.toggle('active',!dark)
  sun.color.set(dark?0xb4caff:0xffedcf);sun.intensity=dark?.27:2.09
  sky.color.set(dark?0xadc6ed:0xfffcf8);sky.intensity=dark?.249:.824;scene.environmentIntensity=dark?.117:.425
@@ -1080,6 +1109,8 @@ function frame(t){
  renderFrame()
 }
 window.onresize=()=>{if(compact.matches&&!collapsed)collapse(true);layout()}
-layout(false);environment(false);updateMap();collapse(collapsed);overview();frame(performance.now())
-$('loading').hidden=true
-
+layout(false);environment(false);updateMap();collapse(collapsed);overview()
+Promise.all(pending).then(()=>{
+ frame(performance.now())
+ $('loading').hidden=true
+}).catch(error=>{console.error(error);$('loading').textContent='无法载入内嵌材质，请使用支持 WebGL 2 的浏览器。'})

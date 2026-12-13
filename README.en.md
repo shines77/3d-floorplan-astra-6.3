@@ -54,7 +54,7 @@ Select the sink, cooktop or refrigerator for a closer view. Both burners, the re
 
 ### Watch the day turn to night
 
-Choose a style next to **Tour** in the bottom toolbar, then click **Tour** to play. Both versions have 25 stages. They open above the apartment in daylight, show the rooms lighting up at night, then return to a daylight overhead view and fade into the original floor plan.
+Choose a style next to **Tour** in the bottom toolbar, then click **Tour** to play. Walkthrough is selected on first use. If your browser allows local storage, the page restores your last choice when you refresh or reopen it. Both versions have 25 stages. They open above the apartment in daylight, show the rooms lighting up at night, then return to a daylight overhead view and fade into the original floor plan.
 
 | Style | Runtime | Camera and music |
 | --- | --- | --- |

@@ -1,4 +1,4 @@
-# 3DSceneStudio Astra · 尊崇大三居
+# 3DFloorPlan Astra · 尊崇大三居
 
 **简体中文** · [English](README.en.md)
 

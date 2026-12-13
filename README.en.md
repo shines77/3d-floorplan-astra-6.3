@@ -1,4 +1,4 @@
-# 3DSceneStudio Astra
+# 3DFloorPlan Astra
 
 [简体中文](README.md) · **English**
 

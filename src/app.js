@@ -741,7 +741,57 @@ chair(1.064,2.513,-pi/2,sage)
 books(.416,.813,2.16)
 box(.525,.831,2.599,.324,.031,.435,steel,.014);box(.379,.963,2.599,.03,.286,.435,graphite,.014).rotation.z=.18
 plant(.317,.82,3,.351);art(.119,1.68,2.498,.78,.62,pi/2)
-closet(5.696,1.68,3.12,-pi/2,2.55,.398);closet(3.896,.936,1.573,pi/2,1.1,.386)
+const entryDoors=[]
+function entryUnit(x,z,a,w,depth,n,shoe=false){
+ block(x,z,w,depth+.04,a);shadow(x,z,w,depth,a)
+ const width=w/n,ww=width-.009
+ for(const [y,h,count,title] of shoe?[[0,1.1,4,'鞋柜']]:[[0,1.04,3,'杂物柜下层'],[1.04,1.51,4,'杂物柜上层']]){
+ const body=group(x,y,z,a,y?high:base)
+ box(0,h/2,-depth/2+.01,w,h,.02,walnut,0,body)
+ for(let i=0;i<=n;i++)box((i-n/2)*width,h/2,-.02,.02,h,depth-.04,ash,0,body)
+ for(let j=0;j<=count;j++)box(0,.014+(h-.028)*j/count,-.019,w,.024,depth-.038,oak,.003,body)
+ for(let i=0;i<n;i++){
+ const xx=(i-(n-1)/2)*width,s=i%2?-1:1
+ for(let j=0;j<count;j++){
+ const floor=.027+j*(h-.028)/count
+ if(shoe){
+ if(i+j===3)continue
+ const leather=[espresso,cognac,cream,charcoal][(i+j)%4]
+ for(const side of [-1,1]){
+ const shoeX=xx+side*.081
+ box(shoeX,floor+.014,0,.108,.025,.263,j%2?espresso:cream,.012,body)
+ ball(shoeX,floor+.049,.011,.054,.044,.132,leather,body)
+ ball(shoeX,floor+.076,-.062,.053,.057,.074,leather,body)
+ ball(shoeX,floor+.118,-.068,.037,.016,.046,espresso,body)
+ for(let k=0;k<3;k++)box(shoeX,floor+.10-k*.006,k*.016,.066,.005,.005,cream,0,body)
+ }
+ }else if((i+j)%3!==1){
+ const fabric=[sage,cream,sand,charcoal][(i+j+Number(!!y))%4]
+ box(xx,floor+.108,0,width-.073,.216,.289,fabric,.016,body)
+ box(xx,floor+.224,0,width-.061,.031,.303,fabric,.006,body)
+ box(xx,floor+.135,.146,.092,.034,.006,brass,.003,body)
+ box(xx,floor+.135,.15,.075,.022,.003,cream,0,body)
+ }else if(j%2===0){
+ for(let k=0;k<3;k++)box(xx,floor+.027+k*.055,0,.29,.053,.276,k===1?sand:cream,.022,body)
+ }
+ }
+ const p=group(x,y,z,a),pivot=group(xx-s*ww/2,0,depth/2-.002,0,p)
+ const leaf=box(s*ww/2,h/2,0,ww,h-.012,.032,i%3===0?oak:ash,.005,pivot)
+ const pull=y?.181:h-.181
+ box(s*(ww-.05),pull,.045,.014,.268,.021,brass,.004,pivot)
+ for(const sign of [-1,1]){
+ box(s*(ww-.05),pull+sign*.105,.027,.014,.013,.035,brass,.002,pivot)
+ box(s*.038,h/2+sign*(h/2-.10),-.025,.063,.047,.018,steel,.004,pivot)
+ }
+ const item=action(title+' '+String(i+1).padStart(2,'0'),p,'door',v=>pivot.rotation.y=-s*1.51*v)
+ bindLeaf(item,leaf,ww,.043)
+ item.section=title;item.upper=!!y;item.sourceY=y+pull
+ entryDoors.push(item)
+ }
+ }
+}
+entryUnit(3.896,.936,pi/2,1.573,.386,3,true)
+entryUnit(5.696,1.68,-pi/2,3.12,.398,7)
 rug(4.838,.598,1.247,.762,charcoal);vase(3.942,1.1,.64,.301)
 box(3.94,.227,2.59,.459,.443,1.11,sand,.091)
 art(3.685,1.66,2.59,.772,.858,pi/2)
@@ -1228,6 +1278,7 @@ function displayMode(){
  configureLight()
  kTop.visible=walk||kitchen&&mode!=='plan'
  for(let c of cabinets)if(c.upper)c.o.visible=kTop.visible
+ for(let c of entryDoors)if(c.upper)c.o.visible=walk
  ground.visible=shade.visible=!walk
  document.body.classList.toggle('walk',walk)
  for(let id of ['home','walk','plan'])$(id).classList.toggle('active',mode===id)
@@ -1299,6 +1350,8 @@ function panel(){
  $('passages').classList.toggle('active',doorTab)
  if(doorTab){
  c.innerHTML='<div class="sub"><span>点击门扇或下方按钮逐档开合</span></div>'+passages.map((d,i)=>'<div class="row"><button class="rname" data-passage="'+i+'">'+icon('entry')+d.label+'</button><button class="doorState '+(d.on?'on':'')+'" data-toggle="'+i+'" data-level="'+d.level+'" aria-checked="'+d.on+'" role="switch" title="点击'+instruction(d)+'" aria-label="'+d.label+'，当前'+stops[d.level]+'，点击'+instruction(d)+'">'+stops[d.level]+(nextStop(d)>d.level?' ›':' ‹')+'</button></div>').join('')
+ c.innerHTML+='<div class="sub" style="border-top:1px solid var(--line);padding-top:12px;margin-top:8px"><span>玄关柜门</span><button data-foyer>前往玄关 ›</button></div>'+
+ ['鞋柜','杂物柜下层','杂物柜上层'].map(section=>'<div class="label">'+section+'</div><div class="grid">'+entryDoors.map((it,i)=>it.section===section?'<button data-entry="'+i+'" class="'+(it.on?'on':'')+'" aria-pressed="'+it.on+'" aria-label="'+it.label+'">'+it.label.slice(-2)+'</button>':'').join('')+'</div>').join('')
  c.scrollTop=sy;return
  }
  if(!kitchen){
@@ -1316,7 +1369,11 @@ function panel(){
 $('content').onclick=e=>{
  let b=e.target.closest('button');if(!b)return
  let d=b.dataset
- if(doorTab){toggle(passages[+(d.passage??d.toggle)]);return}
+ if(doorTab){
+ if('foyer' in d){enter(3);return}
+ if('entry' in d){toggle(entryDoors[+d.entry]);return}
+ toggle(passages[+(d.passage??d.toggle)]);return
+ }
  if('room' in d){kitchen=+d.room===2;enter(+d.room);return}
  if('view' in d){enter(2,+d.view);return}
  if('device' in d){let i=+d.device;enter(2,[1,2,2,3][i]);toggle(devices[i]);return}

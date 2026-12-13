@@ -6,7 +6,7 @@ const maps=Object.fromEntries(fs.readdirSync('src/maps').map(n=>{
 }))
 const code=esbuild.buildSync({
   stdin:{contents:fs.readFileSync('src/app.js','utf8')+
-    '\nObject.assign(window,{renderer,mirrors,livingTV,getBuffer:()=>buffer,pass,burners,drawScene,invalidate:()=>dirty=true,space,rooms,passages,animateTo,sequenceItems,sequence,present,sample,duration,moveLeaf,enter,devices,hit,toggle,instruction,entryDoors,getPose:()=>pose,getSound:()=>sound})',
+    '\nObject.assign(window,{renderer,mirrors,livingTV,getBuffer:()=>buffer,pass,burners,drawScene,invalidate:()=>dirty=true,space,rooms,passages,animateTo,sequenceItems,tours,present,moveLeaf,enter,devices,hit,toggle,instruction,entryDoors,getPose:()=>pose,getSound:()=>sound})',
     resolveDir:require('path').resolve('src')},
   bundle:true,format:'esm',target:'es2022',define:{__HINGES__:JSON.stringify(require('../../tools/hinge-clips.cjs')),__RESIDENCE_MAPS__:JSON.stringify(maps)},write:false
 }).outputFiles[0].text
@@ -26,7 +26,7 @@ const code=esbuild.buildSync({
         if(last.get(item)!==v){animateTo(item,v);last.set(item,v)}
       }
       let tested=0
-      for(let i=0;i<duration*60;i++){
+      for(const {duration,sample} of Object.values(tours))for(let i=0;i<duration*60;i++){
         const {stage,pose,openings,levels}=sample(i/60)
         if(stage.wide)continue
         passages.forEach((item,j)=>sync(item,openings.get(j)||0))
@@ -293,6 +293,7 @@ const code=esbuild.buildSync({
         check(hits.length===2&&!hits[0].stop&&hits[1].stop&&hits[1].v===target,item.label+' missing demo cue at '+time)
         checks++
       }
+      const {sequence}=tours['v5.1']
       for(const s of sequence){
         for(const [id,on,length] of s.doors||[])if(on>=0)cue(passages[id],s.start+on,length,1)
         for(const [id,on,off] of s.actions||[])if(id>=3){

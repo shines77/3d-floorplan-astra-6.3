@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import {fps} from '../../tools/export-paths.mjs'
-import {sequence,duration,sample,lightOrder} from '../../src/tour.mjs'
+import {tours,sequence,duration,sample,lightOrder} from '../../src/tour.mjs'
 import {PointerMotion} from '../../src/motion.mjs'
 import {frameTime} from '../../src/graphics.mjs'
 import {Transport} from '../../src/music.mjs'
@@ -185,6 +185,24 @@ for(let t=0;t<duration;t+=.1){
 }
 assert.equal(maxDoors,2)
 assert.deepEqual([...devices],[0,1,2,3,4,5,17])
+const pan=tours['v3.1']
+assert.equal(pan.duration,147)
+assert.equal(pan.score.beat,147/160)
+assert.deepEqual(pan.sequence.map(s=>s.name),sequence.map(s=>s.name))
+assert(!pan.cues().some(e=>e.id===-2),'Already open doors must not trigger sound')
+assert.deepEqual(pan.cues().filter(e=>e.id>=0).map(e=>[e.id,e.on]),
+ tours['v5.1'].cues().filter(e=>e.id>=0).map(e=>[e.id,e.on]))
+for(const shot of pan.sequence.filter(s=>!s.wide)){
+ const stop=shot.start+shot.travel,end=pan.sample(stop)
+ assert.equal(shot.seconds-shot.travel,.5)
+ assert.notEqual(pan.sample(stop-.1).pose.yaw,end.pose.yaw)
+ for(let i=1;i<fps/2;i++){
+   const held=pan.sample(stop+i/fps)
+   assert.deepEqual(held.pose,end.pose)
+   assert(held.t>end.t)
+   if(shot.zone===0)assert(held.tvTime>end.tvTime)
+ }
+}
 const b=await chromium.launch({channel:'msedge',args:['--enable-gpu','--enable-unsafe-swiftshader']})
 try{
  const p=await b.newPage({locale:'zh-CN',offline:true,viewport:{width:1366,height:768}}),errors=[]
@@ -204,7 +222,7 @@ try{
    window.tracks=[]
    AudioBufferSourceNode.prototype.start=function(at,offset,...rest){
      if(this.buffer?.duration>90){
-       const track={at,offset,ended:false,ctx:this.context}
+       const track={at,offset,ended:false,ctx:this.context,duration:this.buffer.duration}
        window.tracks.push(track)
        this.addEventListener('ended',()=>track.ended=true)
      }
@@ -261,6 +279,7 @@ try{
    await toggleFPS()
  }
  await click('#night');await click('#kitchen');await click('[data-toggle="0"]')
+ assert.equal(await p.inputValue('#tourVersion'),'v5.1')
  await click('#demo');await p.waitForTimeout(500)
  assert(await now()>0)
  await p.waitForFunction(()=>/^\d+\.\d FPS$/.test(document.getElementById('fps').textContent))
@@ -389,6 +408,27 @@ try{
  await seek(sun.start-4)
  await p.waitForFunction(()=>document.getElementById('fps').textContent==='0.0 FPS · 暂停')
  await p.screenshot({path:'output/playwright/demo-mobile.jpg',quality:93})
+ await click('#exitDemo')
+ await p.selectOption('#tourVersion','v3.1')
+ assert(await p.locator('#player').isHidden())
+ await click('#demo')
+ assert.equal(+await p.getAttribute('#seek','max'),pan.duration)
+ await p.waitForFunction(d=>tracks.at(-1)?.duration===d,pan.duration)
+ await click('#pauseDemo')
+ for(const s of pan.sequence){
+   await seek(s.start+s.seconds-.25)
+   assert((await p.getAttribute('#film','aria-label')).endsWith(s.name))
+ }
+ await seek(37)
+ await click('#film')
+ assert.deepEqual(await p.evaluate(()=>[tracks.at(-1).duration,tracks.at(-1).offset]),[pan.duration,37])
+ await seek(pan.duration)
+ assert.match(await p.innerText('#pauseDemo'),/重播/)
+ await click('#exitDemo')
+ await p.selectOption('#tourVersion','v5.1')
+ await click('#demo')
+ assert.equal(+await p.getAttribute('#seek','max'),duration)
+ assert.equal(await p.evaluate(()=>tracks.at(-1).duration),duration)
  await click('#exitDemo')
  assert.deepEqual(errors,[])
  console.log(sequence.length+' stages, fullscreen, room coverage, kitchen actions, final lighting, playback and restoration OK')

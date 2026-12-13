@@ -1,4 +1,5 @@
 import {sample,sequence,duration} from './tour.mjs'
+import {panorama} from './gallery.mjs'
 import {projector} from './film.mjs'
 import {ApartmentAudio} from './audio.mjs'
 import {Occluders} from './picking.mjs'
@@ -662,7 +663,13 @@ function reflector(x,y,z,a,geometry,isTV=false){
  mirrors.push({m,isTV})
 }
 camera.layers.enable(1)
-function television(x,z,a,w){
+let livingTV
+const slides=[0,1,2].map(i=>{
+ const texture=new T.CanvasTexture(panorama(i))
+ texture.colorSpace=T.SRGBColorSpace
+ return texture
+})
+function television(x,z,a,w,living=false){
  let p=group(x,0,z,a,base)
  shadow(x,z,w,.34,a);block(x,z,w,.415,a)
  box(0,.254,0,w,.36,.373,walnut,.029,p)
@@ -670,6 +677,11 @@ function television(x,z,a,w){
  box(0,1.095,-.112,w*.889,w*.493,.061,black,.024,p)
  box(0,1.095,-.079,w*.869,w*.472,.011,mat(0x141d24,null,.137,.38),.005,p)
  reflector(x-.069*sin(a),1.095,z-.069*cos(a),a,new T.PlaneGeometry(w*.866,w*.47),true)
+ if(living){
+   livingTV=new T.Mesh(new T.PlaneGeometry(w*.866,w*.47),new T.MeshBasicMaterial({map:slides[0]}))
+   livingTV.position.set(x-.066*sin(a),1.095,z-.066*cos(a))
+   livingTV.rotation.y=a;livingTV.visible=false;scene.add(livingTV)
+ }
  box(0,.477,.06,w*.54,.081,.1,black,.023,p);plant(w*.403,.45,.05,.29,p)
 }
 // Parametric upholstery: the stuffed centre narrows to a sewn edge.
@@ -853,7 +865,7 @@ ball(0,0,.033,.018,.018,.012,brass,diningClock)
 for(let i=0;i<32;i++)box(3.705,1.377,5.51+i*.097,.046,2.75,.075,walnut,.006,high)
 box(3.743,1.362,7,.052,2.311,2.356,trav,.021,high)
 for(let i of [-1,1])box(3.77,1.367,7+i*1.185,.026,2.29,.019,bulb(0),.006,high)
-television(3.898,7.066,pi/2,2.609);closet(10.14,6.933,3.84,-pi/2,1.01,.41)
+television(3.898,7.066,pi/2,2.609,true);closet(10.14,6.933,3.84,-pi/2,1.01,.41)
 art(10.35,1.749,6.96,1.98,.954,-pi/2);plant(10.129,1.028,5.47,.68);books(10.119,1.02,8.22)
 rug(6.004,7.042,2.938,3.461,sand)
 const sofa=group(6.917,0,7.046,-pi/2,base)
@@ -1705,10 +1717,17 @@ const pass=new T.ShaderMaterial({
  }`})
 postScene.add(new T.Mesh(new T.PlaneGeometry(2,2),pass))
 function renderFrame(){
+ livingTV.visible=mode==='walk'&&room===0
+ if(livingTV.visible){
+   const t=tour?tour.time-sequence[tour.shot].start:performance.now()*.001
+   const slide=tour?Math.floor(t/(night?2.25:2.5)):Math.floor(t/5)
+   livingTV.material.map=slides[(slide+Number(night))%slides.length]
+   livingTV.material.color.setScalar(night?.48:.86)
+ }
  for(let {m,isTV} of mirrors){
  const q=m.position
  const nearby=isTV?q.x<3.6?pose.x<3.6:q.x>10.44?pose.x>10.44:pose.x>3.6&&pose.x<10.44:camera.position.distanceToSquared(q)<4.6
- m.visible=usePost&&mode==='walk'&&nearby
+ m.visible=usePost&&mode==='walk'&&nearby&&!(isTV&&livingTV.visible)
  }
  if(!usePost){renderer.render(scene,camera);return}
  renderer.getDrawingBufferSize(vpSize);buffer.setSize(vpSize.x,vpSize.y)
@@ -1784,7 +1803,7 @@ function pauseDemo(){
 }
 function present(time,seeking=false){
  const s=sample(time,W/Ht),prior=tour.time
- tour.time=time
+ tour.time=time;tour.shot=s.index
  const nextMode=s.stage.wide?'home':'walk'
  if(night!==s.night)environment(s.night)
  if(mode!==nextMode){mode=nextMode;displayMode()}
@@ -1879,6 +1898,7 @@ function drawScene(t){
  ripples.forEach((q,i)=>{let v=(t*.002+i*.333)%1;q.scale.setScalar(v*3.29)});dirty=true
  }
  for(let b of burners)if(b.fire.visible){b.fire.scale.y=.961+.162*sin(t*.033)+.046*sin(t*.071);dirty=true}
+ if(!tour&&mode==='walk'&&room===0&&livingTV.material.map!==slides[(Math.floor(performance.now()/5000)+Number(night))%3])dirty=true
  if(!dirty)return
  dirty=false
  sound?.listen(mode==='walk',pose)

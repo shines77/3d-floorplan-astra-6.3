@@ -17,7 +17,8 @@ export function projector(canvas){
      canvas.width=prev.width=w;canvas.height=prev.height=h
    }
    if(s.index!==lastStage||resized||Math.abs(s.time-previousTime)>.45){
-     transition=!resized&&s.index===lastStage+1&&s.t<.35&&s.time-previousTime<.45&&wide!=='end'&&!s.stage.continuous
+     transition=!resized&&s.index===lastStage+1&&s.t<.35&&s.time-previousTime<.45&&
+       (wide==='plan'||wide==='dawn'||wide==='lights'||lastStage===0||s.night!==sequence[lastStage]?.night)
    }
    lastStage=s.index;previousTime=s.time
    if(wide){

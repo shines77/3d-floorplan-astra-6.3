@@ -1,10 +1,15 @@
 // Local seconds, x, z, compass heading, downward tilt, eye height, vertical FOV.
-// The arrival and departure share one tripod position. Only the heading changes.
-const panSeconds=2.2
-function room(name,zone,seconds,path,arrival,heading,options={}){
- const [x,z,,tilt,y,fov]=arrival
- const keys=[...path,[seconds-panSeconds,...arrival],[seconds,x,z,heading,tilt,y,fov]]
- return {name,zone,seconds,keys,...options}
+// Travel time excludes the final pan and the still frame. A null heading
+// joins directly to the next shot, which inherits this shot's last pose.
+function room(name,zone,travel,path,arrival,heading,options={}){
+ const keys=[...path,[travel,...arrival]]
+ const joins=heading===null,hold=joins?1:.5
+ if(!joins){
+   const [x,z,,tilt,y,fov]=arrival
+   keys.push([travel+2,x,z,heading,tilt,y,fov])
+ }
+ const seconds=keys.at(-1)[0]+hold
+ return {name,zone,seconds,keys,joins,hold,...options}
 }
 const wide=(name,seconds,kind,night=false)=>({name,seconds,wide:kind,night})
 export const lightOrder=[0,1,4,5,6,2,3,7,8,9,10,11]
@@ -12,79 +17,82 @@ const lampTime=k=>(8+5*k)/6
 const orbitDuration=lampTime(11)+3
 export const sequence=[
  wide('尊崇大三居',8,'intro'),
- room('玄关',3,6,[
-   [0,4.76,-1.4,177,6,1.51,58],[.9,4.78,-1.18,179,7,1.51,59],
-   [2.34,4.81,1.48,182,8,1.5,59]
- ],[4.85,3.72,174,9,1.49,59],151,{doors:[[0,.12,1.02]]}),
- room('客厅',0,7,[
-   [0,4.85,3.72,151,9,1.49,59],[1.65,6.11,4.42,161,9,1.51,59],
-   [3.22,7.77,4.51,187,10,1.52,58]
- ],[8.91,4.88,211,9,1.55,58],235,{continuous:true,doors:[[0,-2,1]]}),
- room('餐厅',1,5.5,[
-   [0,6.23,4.66,27,8,1.51,57],[1.68,7.51,4.4,1,9,1.49,58],
-   [2.65,8.26,3.93,-21,10,1.5,59]
- ],[8.41,3.48,-18,9,1.51,59],4),
- room('厨房',2,6.5,[
-   [0,8.41,3.48,4,9,1.51,59],[1.25,8.49,2.34,27,8,1.53,60],
-   [2.89,8.95,1.76,74,11,1.5,61]
- ],[9.43,2.17,58,12,1.5,60],34,{continuous:true,doors:[[7,.36,1.12]]}),
- room('厨房 · 水龙头',2,4.5,[
+ room('玄关',3,6.5,[
+   [0,4.76,-1.4,177,6,1.51,58],[1.15,4.78,-1.16,179,7,1.51,59],
+   [2.95,4.81,.55,181,8,1.5,59],[4.85,4.83,2.64,175,8,1.5,59]
+ ],[4.85,3.72,162,9,1.49,59],null,{doors:[[0,.12,1.14]]}),
+ room('客厅',0,5,[
+   [1.65,6.11,4.42,171,9,1.51,59],[3.3,7.77,4.51,189,10,1.52,58]
+ ],[8.91,4.88,211,9,1.55,58],231,{doors:[[0,-2,1]]}),
+ room('餐厅',1,3.5,[
+   [0,6.23,4.66,27,8,1.51,57],[1.85,7.42,4.48,1,9,1.49,58]
+ ],[8.07,3.99,-17,10,1.51,59],null),
+ room('厨房',2,5.25,[
+   [.95,8.44,3.32,5,9,1.51,59],[2.15,8.49,2.34,27,8,1.53,60],
+   [3.79,8.95,1.76,74,11,1.5,61]
+ ],[9.43,2.17,58,12,1.5,60],36,{doors:[[7,1.05,1.12]]}),
+ room('厨房 · 水龙头',2,2.5,[
    [0,9.74,1.96,20,18,1.58,52]
  ],[10.12,1.85,6,21,1.54,50],-5,{actions:[[0,.84,3.62]]}),
- room('厨房 · 双燃气灶',2,5.5,[
+ room('厨房 · 双燃气灶',2,3.5,[
    [0,9.64,1.32,106,20,1.61,48]
- ],[9.82,1.85,86,23,1.64,47],74,{actions:[[1,.86,3.87],[2,1.55,4.66]]}),
- room('厨房 · 冰箱',2,5,[
+ ],[9.82,1.85,86,23,1.64,47],78,{actions:[[1,.86,3.87],[2,1.55,4.66]]}),
+ room('厨房 · 冰箱',2,3,[
    [0,10.12,1.01,203,11,1.31,60]
- ],[9.69,.99,189,10,1.27,61],178,{actions:[[3,.83,3.7]]}),
- room('厨房 · 地柜',2,5,[
+ ],[9.69,.99,189,10,1.27,61],181,{actions:[[3,.83,3.7]]}),
+ room('厨房 · 地柜',2,3,[
    [0,9.48,2.27,7,21,1.04,51]
- ],[9.78,2.24,-5,17,.96,50],-15,{actions:[[4,.75,3.88],[5,1.16,3.49]]}),
- room('厨房 · 吊柜',2,4.5,[
+ ],[9.78,2.24,-5,17,.96,50],-12,{actions:[[4,.75,3.88],[5,1.16,3.49]]}),
+ room('厨房 · 吊柜',2,2.5,[
    [0,9.34,1.68,65,-12,1.55,51]
- ],[9.65,1.61,72,-13,1.6,50],82,{actions:[[17,.82,3.31]]}),
- room('生活阳台',11,7,[
+ ],[9.65,1.61,69,-13,1.6,50],77,{actions:[[17,.82,3.31]]}),
+ room('生活阳台',11,5,[
    [0,9.13,1.59,-68,8,1.49,59],[1.02,8.51,1.56,-40,8,1.48,59],
    [1.77,8.48,1.02,-17,7,1.48,59],[2.52,8.18,.54,0,7,1.49,59],
    [3.62,8.16,-.48,34,10,1.48,60]
- ],[8.88,-.52,71,13,1.45,60],98,{doors:[[1,.85,1.55]]}),
- room('次卧 · 书房',6,6.5,[
+ ],[8.88,-.52,71,13,1.45,60],94,{doors:[[1,.85,1.55]]}),
+ room('次卧 · 书房',6,4.5,[
    [0,2.87,4.49,0,7,1.5,58],[1.35,2.86,4.02,-4,7,1.5,59],
    [2.95,2.8,2.8,-35,11,1.48,60]
- ],[2.63,2.39,-58,13,1.45,60],-82,{doors:[[2,.32,.98]]}),
- room('公卫',9,5.5,[
+ ],[2.63,2.39,-52,13,1.45,60],-69,{doors:[[2,.32,.98]]}),
+ room('公卫',9,3.5,[
    [0,3.53,4.29,-88,8,1.49,59],[1.35,2.82,4.29,-90,10,1.48,60],
    [2.37,2.12,4.29,-95,17,1.44,61]
- ],[2.02,4.4,-86,18,1.42,61],-56,{doors:[[6,.29,.96]]}),
- room('次卧',5,6.5,[
+ ],[2.02,4.4,-86,18,1.42,61],-60,{doors:[[6,.29,.96]]}),
+ room('次卧',5,4.5,[
    [0,2.89,3.68,180,7,1.53,58],[1.26,2.87,4.21,182,7,1.5,59],
    [2.89,2.87,5.75,195,10,1.48,60]
- ],[2.85,6.69,223,11,1.48,59],249,{doors:[[3,.23,1.03]]}),
- room('主卧',4,6.5,[
-   [0,9.47,4.17,90,6,1.52,58],[1.17,9.98,4.16,94,7,1.52,59],
-   [2.36,11.04,4.16,135,7,1.51,60],[3.25,11.15,5.06,157,10,1.49,60]
- ],[11.39,5.99,144,11,1.47,59],119,{doors:[[4,.19,.99]]}),
- room('衣帽间',7,4.5,[
-   [0,10.86,4.18,83,9,1.5,59],[1.29,11.15,4.06,103,8,1.49,60]
- ],[11.42,4.015,101,8,1.48,60],82,{doors:[[4,-2,1]]}),
- room('主卫',8,6,[
-   [0,11.42,4.015,82,8,1.48,60],[1.28,12.56,3.97,45,7,1.46,60],
-   [2.37,13.08,3.82,3,8,1.46,60],[3.02,13.06,3.18,-6,10,1.45,61]
- ],[13.02,2.63,13,12,1.45,60],41,{continuous:true,doors:[[4,-2,1],[5,.71,1.03]]}),
- room('景观阳台',10,7,[
+ ],[2.85,6.69,223,11,1.48,59],241,{doors:[[3,.23,1.03]]}),
+ room('主卧',4,5.25,[
+   [0,9.47,4.17,90,6,1.52,58],[1.27,9.98,4.16,94,7,1.52,59],
+   [2.71,11.04,4.16,135,7,1.51,60],[3.94,11.15,5.06,157,10,1.49,60]
+ ],[11.39,5.99,144,11,1.47,59],123,{doors:[[4,.19,.99]]}),
+ room('衣帽间',7,2.5,[
+   [0,10.86,4.18,83,9,1.5,59],[1.29,11.15,4.06,92,8,1.49,60]
+ ],[11.37,4.015,98,8,1.48,60],null,{doors:[[4,-2,1]]}),
+ room('主卫',8,4.75,[
+   [1.63,12.56,3.97,49,7,1.46,60],
+   [2.98,13.08,3.82,3,8,1.46,60],[3.78,13.06,3.18,-6,10,1.45,61]
+ ],[13.02,2.63,13,12,1.45,60],36,{doors:[[4,-2,1],[5,.98,1.03]]}),
+ room('景观阳台',10,5,[
    [0,8.45,6.42,183,7,1.54,57],[1.59,8.41,7.84,186,8,1.54,58],
    [3.15,8.25,9.49,211,8,1.49,59],[4,8.15,10.09,238,10,1.45,59]
- ],[7.87,10.43,261,11,1.42,59],288,{doors:[[9,.69,1.21]]}),
- room('客厅',0,4.5,[[0,9.19,4.63,241,9,1.54,59]],[8.64,4.48,224,9,1.49,59],209,{night:true}),
- room('餐厅',1,4.5,[[0,8.18,4.63,-23,8,1.53,58]],[7.14,4.72,1,8,1.5,58],17,{night:true}),
- room('主卧',4,4.5,[[0,11.06,8.85,42,10,1.46,60]],[11.56,8.79,54,10,1.43,58],66,{night:true}),
+ ],[7.87,10.43,261,11,1.42,59],279,{doors:[[9,.69,1.21]]}),
+ room('客厅',0,2.5,[[0,9.19,4.63,241,9,1.54,59]],[8.64,4.48,227,9,1.49,59],212,{night:true}),
+ room('餐厅',1,2.5,[[0,8.18,4.63,-23,8,1.53,58]],[7.14,4.72,-5,8,1.5,58],9,{night:true}),
+ room('主卧',4,2.5,[[0,11.06,8.85,42,10,1.46,60]],[11.56,8.79,51,10,1.43,58],62,{night:true}),
  wide('全屋 · 逐区亮灯',orbitDuration,'lights',true),
  wide('日景 · 自然采光',5,'dawn'),
  wide('尊崇大三居',1.5,'end'),
  wide('原始户型平面图',6.5,'plan')
 ]
 export let duration=0
-for(const stage of sequence){
+for(const [i,stage] of sequence.entries()){
+ const previous=sequence[i-1]
+ if(previous?.joins){
+   stage.continuous=true
+   stage.keys.unshift([0,...previous.keys.at(-1).slice(1)])
+ }
  stage.start=duration
  duration+=stage.seconds
 }
@@ -113,6 +121,8 @@ export function sample(time,aspect=16/9){
  const index=Math.max(0,sequence.findLastIndex(s=>time>=s.start))
  const stage=sequence[index],{zone,wide,night,seconds,keys,actions,doors}=stage
  const t=time-stage.start,u=clamp(t/seconds)
+ const held=!wide&&t>=seconds-stage.hold
+ const sceneTime=held?seconds-stage.hold:t
  const levels=new Map(),lights=[],openings=new Map([[7,zone===1?0:1]])
  let pose,detail=''
  if(wide){
@@ -129,18 +139,20 @@ export function sample(time,aspect=16/9){
      detail=lights.length===0?'全屋熄灯':lights.length===12?'全屋亮灯':''
    }
  }else{
-   pose=camera(keys,t)
+   pose=camera(keys,sceneTime)
    if(night){
      if(t>=1.54)lights.push(zone)
      detail=lights.length?'灯光开启':'灯光关闭'
    }else lights.push(...lightOrder)
    for(const [id,on,off] of actions||[]){
      const speed=id<3?.22:.73
-     levels.set(id,{on:t>=on&&t<off,v:Math.min(clamp((t-on)/speed),clamp(1-(t-off)/speed))})
+     levels.set(id,{on:sceneTime>=on&&sceneTime<off,v:Math.min(clamp((sceneTime-on)/speed),clamp(1-(sceneTime-off)/speed))})
    }
-   for(const [id,on,length] of doors||[])openings.set(id,clamp((t-on)/length))
+   for(const [id,on,length] of doors||[])openings.set(id,clamp((sceneTime-on)/length))
  }
- return {stage,index,time,t,zone,night:!!night,pose,lights,levels,openings,detail}
+ // Show the first TV image on approach, then start its clock in the living room.
+ const tvTime=zone===0?sceneTime:stage.joins&&sequence[index+1].zone===0?0:null
+ return {stage,index,time,t,sceneTime,held,tvTime,zone,night:!!night,pose,lights,levels,openings,detail}
 }
 
 export function cues(){

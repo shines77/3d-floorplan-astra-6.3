@@ -55,7 +55,7 @@ const clock=new Transport({state:'running',currentTime:0,createGain:()=>({connec
 clock.play(42)
 const base=performance.now()
 assert(Math.abs(clock.position(base+1000/30)-clock.position(base)-1/30)<.00001)
-assert(duration>=90&&duration<=150)
+assert.equal(duration,157.25)
 assert.equal(new Set(sequence.filter(s=>!s.wide&&!s.night).map(s=>s.zone)).size,12)
 const [orbit,sun,finish,plan]=sequence.slice(-4)
 assert.equal(fps,60)
@@ -71,31 +71,48 @@ for(let k=1;k<middle*fps;k++){
 for(const [k,value] of Object.entries(sample(middle).pose))assert(Math.abs(value-sample(finish.start).pose[k])<1e-9,k)
 const shots=sequence.filter(s=>!s.wide)
 assert.equal(shots.length,20)
-assert.equal(duration,147)
+assert.equal(shots.filter(s=>s.continuous).length,3)
 for(const s of shots){
  const start=sample(s.start)
  if(s.continuous){
    const before=sample(s.start-1e-6)
-   for(const [k,v] of Object.entries(start.pose))assert(Math.abs(before.pose[k]-v)<1e-6,s.name+' join '+k)
+   assert(before.stage.joins)
+   assert.deepEqual(before.pose,start.pose,s.name+' join')
+   assert.equal(before.tvTime,start.tvTime)
    for(let id=0;id<10;id++)assert.equal(before.openings.get(id)||0,start.openings.get(id)||0)
  }
- // At least two full seconds of rotation after the camera has stopped travelling.
- const from=s.start+s.seconds-2.2
- const tripod=sample(from).pose
- let yaw=tripod.yaw,sign=0
- for(let frame=1;frame<Math.round(2.2*fps);frame++){
-   const p=sample(from+frame/fps).pose
-   for(const k of ['x','y','z','pitch','fov','r'])assert.equal(p[k],tripod[k],s.name+' '+k)
-   sign||=Math.sign(p.yaw-yaw)
-   assert((p.yaw-yaw)*sign>0,s.name+' pan stalled or reversed')
-   yaw=p.yaw
+ const stop=s.start+s.seconds-s.hold
+ const still=sample(stop)
+ assert.equal(s.hold,s.joins?1:.5)
+ for(let frame=1;frame<s.hold*fps;frame++){
+   const p=sample(stop+frame/fps)
+   for(const k of ['pose','sceneTime','tvTime','openings','levels','lights'])assert.deepEqual(p[k],still[k],s.name+' hold '+k)
  }
- assert(Math.abs(yaw-tripod.yaw)>8*Math.PI/180,s.name+' short pan')
+ const arrival=s.joins?stop:stop-2
+ if(!s.joins){
+   const tripod=sample(arrival).pose
+   const sign=Math.sign(still.pose.yaw-tripod.yaw)
+   let yaw=tripod.yaw
+   for(let frame=1;frame<=2*fps;frame++){
+     const p=sample(arrival+frame/fps).pose
+     for(const k of ['x','y','z','pitch','fov','r'])assert.equal(p[k],tripod[k],s.name+' '+k)
+     assert((p.yaw-yaw)*sign>0,s.name+' pan stalled or reversed')
+     yaw=p.yaw
+   }
+ }
+ let previous=start.pose
+ for(let frame=1;frame<=(arrival-s.start)*fps;frame++){
+   const p=sample(s.start+frame/fps).pose
+   const speed=Math.hypot(p.x-previous.x,p.z-previous.z)*fps
+   assert(speed<1.4,s.name+' moves too fast')
+   if(s.joins&&frame<(arrival-s.start)*fps)assert(speed>0,s.name+' unexpected stationary pan')
+   previous=p
+ }
  for(const [id,on,length] of s.doors||[]){
    if(on<0)continue
    assert.equal(start.openings.get(id),0)
-   assert.equal(sample(from).openings.get(id),1)
-   assert(on+length<=s.seconds-2.2)
+   assert.equal(sample(arrival).openings.get(id),1)
+   assert(on+length<=arrival-s.start)
  }
 }
 assert(plan.seconds-3.88>=2&&plan.seconds-3.88<=3)
@@ -233,6 +250,30 @@ try{
    const name=await p.locator('#film').getAttribute('aria-label')
    assert(name.startsWith((i+1)+'/'+sequence.length+' ')&&name.endsWith(s.name),name)
  }
+ // Include the TV slides and titles when checking the complete still frame.
+ const changes=await p.evaluate(stages=>{
+   const film=document.getElementById('film'),seek=document.getElementById('seek')
+   const ctx=film.getContext('2d')
+   const capture=time=>{
+     seek.value=time
+     seek.dispatchEvent(new Event('input'))
+     return ctx.getImageData(0,0,film.width,film.height).data
+   }
+   const changed=[]
+   for(const {name,start,seconds,hold,joins} of stages){
+     const end=start+seconds
+     const first=capture(end-hold),last=capture(end-1/60)
+     if(!first.every((v,i)=>v===last[i]))changed.push(name+' hold')
+     if(joins){
+       // Only the title and counter change at the cut.
+       const next=capture(end),row=film.width*4
+       const from=row*Math.floor(film.height*.2),to=row*Math.floor(film.height*.8)
+       if(!last.subarray(from,to).every((v,i)=>v===next[from+i]))changed.push(name+' join')
+     }
+   }
+   return changed
+ },shots)
+ assert.deepEqual(changes,[])
  // Compare individual frames through the exporter path without encoding a video.
  assert(await p.locator('#seek').isVisible())
  function inspectOverlays(fps){

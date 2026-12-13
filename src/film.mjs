@@ -11,14 +11,14 @@ export function projector(canvas){
  const wash=document.createElement('canvas')
  wash.width=24;wash.height=32
  const blur=wash.getContext('2d')
- return (source,s,names,ratio,plan)=>{
+ return (source,s,names,ratio,plan,reuse=false)=>{
    const w=source.width,h=ratio?Math.round(w*ratio):source.height,wide=s.stage.wide
    const resized=canvas.width!==w||canvas.height!==h
    if(resized){
      canvas.width=prev.width=w;canvas.height=prev.height=h
    }
    if(s.index!==lastStage||resized||Math.abs(s.time-previousTime)>.45){
-     transition=!resized&&s.index===lastStage+1&&s.t<.35&&s.time-previousTime<.45&&
+     transition=!s.stage.continuous&&!resized&&s.index===lastStage+1&&s.t<.35&&s.time-previousTime<.45&&
        (wide==='plan'||wide==='dawn'||wide==='lights'||lastStage===0||s.night!==sequence[lastStage]?.night)
    }
    lastStage=s.index;previousTime=s.time
@@ -28,13 +28,15 @@ export function projector(canvas){
      paper.addColorStop(1,s.night?'#101620':'#dedad0')
      c.fillStyle=paper;c.fillRect(0,0,w,h)
    }
-   if(ratio&&!wide){
+   if(ratio&&!wide&&!reuse){
      blur.drawImage(source,0,0,24,32)
      c.save();c.filter='blur('+w*.055+'px)'
      c.drawImage(wash,-w*.2,-h*.2,w*1.4,h*1.4);c.restore()
      c.fillStyle='#12171899';c.fillRect(0,0,w,h)
    }
-   if(wide==='plan'){
+   // Reuse the clean image, keeping time-dependent overlays independent of the hold.
+   if(reuse)c.drawImage(prev,0,0)
+   else if(wide==='plan'){
      // Register the photo's floor-plan centre to the north-up model, then reveal the sheet.
      const t=Math.max(0,Math.min(1,(s.t-1.08)/2.8)),k=t*t*(3-2*t)
      const fit=Math.min(w/plan.naturalWidth,h/plan.naturalHeight)*.965
@@ -51,7 +53,7 @@ export function projector(canvas){
    if(transition&&s.t<dissolve){
      const x=s.t/dissolve
      c.globalAlpha=1-x*x*(3-2*x);c.drawImage(prev,0,0);c.globalAlpha=1
-   }else if(remaining<.5)back.drawImage(canvas,0,0)
+   }else if(!reuse&&(s.held||remaining<.5))back.drawImage(canvas,0,0)
    const title=wide==='intro'||wide==='end'
    const ink=wide&&!s.night?'#272c2b':'#ffffff'
    const gold=wide&&!s.night?'#a66227':'#ffce94'
@@ -66,7 +68,10 @@ export function projector(canvas){
    shade.addColorStop(1,'rgba('+tint+','+(wide?.56:.8)+')')
    c.fillStyle=shade;c.fillRect(0,0,w,h)
    c.save()
-   c.globalAlpha=Math.min(1,s.index===0?1:s.t/.32,wide==='plan'?1:remaining/.25)
+   // Hold room titles steady with the image. A continuous take changes text in place.
+   const fadeIn=s.index===0||s.stage.continuous?1:s.t/.32
+   const fadeOut=s.stage.hold||wide==='plan'?1:remaining/.25
+   c.globalAlpha=Math.min(1,fadeIn,fadeOut)
    c.translate(w*.045,h-(portrait?Math.max(h*.15,210*scale):67*scale))
    c.scale(scale,scale)
    function write(text,x,y,size,color,weight=500,maxWidth=Infinity){

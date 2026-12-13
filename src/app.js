@@ -1,3 +1,4 @@
+import {initLanguage,t as tr,control,itemName,locale} from './i18n.mjs'
 import {sample,sequence,duration} from './tour.mjs'
 import {prepareMusic,Transport} from './music.mjs'
 import {PointerMotion} from './motion.mjs'
@@ -17,20 +18,23 @@ let seed=458
 const rand=()=>((seed=seed*16807%2147483647)/2147483647), pick=a=>a[Math.floor(rand()*a.length)]
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,1,.025,150)
 let tour=null,soundtrack
+initLanguage(refreshLanguage)
 // Let each stage paint before starting the next synchronous batch.
 async function loading(done,task){
  const rail=$('loadRail'),total=Number(rail.getAttribute('aria-valuemax'))
- $('loadTask').textContent=task
+ $('loadTask').textContent=tr(task)
  $('loadStep').textContent=Math.min(done+1,total)+' / '+total
  rail.setAttribute('aria-valuenow',done)
  $('loadFill').style.transform='scaleX('+done/total+')'
  await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
 }
-function musicStatus(message,ready=false){
- $('loadTrack').textContent=$('mixStatus').textContent=message
+let trackMessage
+function musicStatus(message,ready=false,values){
+ trackMessage={message,ready,values}
+ $('loadTrack').textContent=$('mixStatus').textContent=tr(message,values)
  $('mixStatus').hidden=ready
 }
-if(window.AudioContext)prepareMusic(duration,bar=>musicStatus(bar<40?'后台合成配乐 · '+bar+' / 40 小节':'正在混合立体声与混响')).then(buffer=>{
+if(window.AudioContext)prepareMusic(duration,bar=>musicStatus(bar<40?'后台合成配乐 · {bar} / 40 小节':'正在混合立体声与混响',false,{bar})).then(buffer=>{
  musicStatus('演示配乐已就绪',true)
  soundtrack=buffer
  // A slow worker may finish after playback has started or the user has sought.
@@ -1330,13 +1334,13 @@ function footsteps(distance,x,z,yaw){
 $('sound').onclick=()=>{
  mute=!mute;sound?.mix(mute||tour?.paused)
  $('sound').innerHTML=icon(mute?'mute':'volume')
- $('sound').title=mute?'开启音效':'关闭音效'
+ $('sound').title=tr(mute?'开启音效':'关闭音效')
  if(!mute&&!tour)sound?.tone(578,868,.165,.063)
 }
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{toast('此浏览器暂不支持全屏')}}
 let timer
 function toast(text){
- $('toast').textContent=text;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,1750)
+ $('toast').textContent=tr(text);$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,1750)
 }
 
 // View and input
@@ -1416,8 +1420,12 @@ function displayMode(){
  ground.visible=shade.visible=!walk
  document.body.classList.toggle('walk',walk)
  for(let id of ['home','walk','plan'])$(id).classList.toggle('active',mode===id)
- $('hints').innerHTML=(compact.matches?(walk?[['mouse','拖动环视'],['move','轻点前进']]:[['mouse',mode==='plan'?'拖动平移':'拖动旋转'],['zoom','双指缩放']]):walk?[['mouse','拖动环视'],['move','WASD 移动'],['zoom','滚轮变焦']]:[['mouse',mode==='plan'?'拖动平移':'拖动旋转'],['zoom','滚轮缩放'],['move',mode==='plan'?'点击进入房间':'右键平移']]).map(([id,t])=>'<span>'+icon(id)+t+'</span>').join('')
+ renderHints()
  renderer.shadowMap.needsUpdate=true;dirty=true
+}
+function renderHints(){
+ const walk=mode==='walk'
+ $('hints').innerHTML=(compact.matches?(walk?[['mouse','拖动环视'],['move','轻点前进']]:[['mouse',mode==='plan'?'拖动平移':'拖动旋转'],['zoom','双指缩放']]):walk?[['mouse','拖动环视'],['move','WASD 移动'],['zoom','滚轮变焦']]:[['mouse',mode==='plan'?'拖动平移':'拖动旋转'],['zoom','滚轮缩放'],['move',mode==='plan'?'点击进入房间':'右键平移']]).map(([id,t])=>'<span>'+icon(id)+tr(t)+'</span>').join('')
 }
 const motion=new PointerMotion()
 function steer(event,key,value){
@@ -1463,14 +1471,26 @@ function collapse(v){
  collapsed=v;$('panel').hidden=v;$('expand').hidden=!v;document.body.classList.toggle('collapsed',v);layout(false)
  if(mode!=='walk'&&goal.r>14)overview(mode)
 }
-const stops=['关闭','半开','全开']
+const stopName=i=>control(['closed','half','open'][i])
+const isDoor=it=>it.kind==='door'||it.kind==='fridge'
 function nextStop(it){
  if(it.level===0)return 1
  if(it.level===it.max)return it.max-1
  return it.opening?2:0
 }
 function instruction(it){
- return it.kind==='passage'?stops[nextStop(it)]:it.on?'关闭':'开启'
+ if(it.kind==='passage'){
+   const next=nextStop(it)
+   if(next===1&&it.level===2)return control('halfClose')
+   return control(['closeDoor','halfDoor','openDoor'][next])
+ }
+ if(isDoor(it))return control(it.on?'closeItem':'openItem')
+ return it.on?control('turnOff'):tr('开启')
+}
+function statusName(it){
+ if(it.kind==='passage')return stopName(it.level)
+ if(isDoor(it))return control(it.on?'opened':'shut')
+ return tr(it.on?'已开启':'已关闭')
 }
 function destination(it){return it.kind==='passage'?it.level/it.max:+it.on}
 function toggle(it,value=!it.on,quiet=false){
@@ -1480,28 +1500,31 @@ function toggle(it,value=!it.on,quiet=false){
  it.level=next;value=next>0
  }
  it.on=value;it.blocked=false;dirty=true
- if(!quiet){fx(it);panel();toast(it.label+' · '+(it.kind==='passage'?stops[it.level]:it.on?'已开启':'已关闭'))}
+ if(!quiet){fx(it);panel();toast(itemName(it.label)+' · '+statusName(it))}
 }
-const sw=(it,i)=>'<button role="switch" aria-label="'+(it.name||it.label)+'" aria-checked="'+it.on+'" data-toggle="'+i+'" class="switch '+(it.on?'on':'')+'"></button>'
+const sw=(it,i)=>'<button role="switch" aria-label="'+itemName(it.name||it.label)+'" aria-checked="'+it.on+'" data-toggle="'+i+'" class="switch '+(it.on?'on':'')+'"></button>'
 function panel(){
  let c=$('content'),sy=c.scrollTop
  $('lights').classList.toggle('active',!kitchen&&!doorTab);$('kitchen').classList.toggle('active',kitchen&&!doorTab)
  $('passages').classList.toggle('active',doorTab)
  if(doorTab){
- c.innerHTML='<div class="sub"><span>点击门扇或下方按钮逐档开合</span></div>'+passages.map((d,i)=>'<div class="row"><button class="rname" data-passage="'+i+'">'+icon('entry')+d.label+'</button><button class="doorState '+(d.on?'on':'')+'" data-toggle="'+i+'" data-level="'+d.level+'" aria-checked="'+d.on+'" role="switch" title="点击'+instruction(d)+'" aria-label="'+d.label+'，当前'+stops[d.level]+'，点击'+instruction(d)+'">'+stops[d.level]+(nextStop(d)>d.level?' ›':' ‹')+'</button></div>').join('')
- c.innerHTML+='<div class="sub" style="border-top:1px solid var(--line);padding-top:12px;margin-top:8px"><span>玄关柜门</span><button data-foyer>前往玄关 ›</button></div>'+
- ['鞋柜','杂物柜下层','杂物柜上层'].map(section=>'<div class="label">'+section+'</div><div class="grid">'+entryDoors.map((it,i)=>it.section===section?'<button data-entry="'+i+'" class="'+(it.on?'on':'')+'" aria-pressed="'+it.on+'" aria-label="'+it.label+'">'+it.label.slice(-2)+'</button>':'').join('')+'</div>').join('')
+ c.innerHTML='<div class="sub"><span>'+tr('点击门扇或下方按钮逐档开合')+'</span></div>'+passages.map((d,i)=>{
+   const name=tr(d.label),state=stopName(d.level),action=instruction(d)
+   return '<div class="row"><button class="rname" data-passage="'+i+'">'+icon('entry')+name+'</button><button class="doorState '+(d.on?'on':'')+'" data-toggle="'+i+'" data-level="'+d.level+'" aria-checked="'+d.on+'" role="switch" title="'+tr('点击{action}',{action})+'" aria-label="'+tr('{name}，当前{state}，点击{action}',{name,state,action})+'">'+state+(nextStop(d)>d.level?' ›':' ‹')+'</button></div>'
+ }).join('')
+ c.innerHTML+='<div class="sub" style="border-top:1px solid var(--line);padding-top:12px;margin-top:8px"><span>'+tr('玄关柜门')+'</span><button data-foyer>'+tr('前往玄关 ›')+'</button></div>'+
+ ['鞋柜','杂物柜下层','杂物柜上层'].map(section=>'<div class="label">'+tr(section)+'</div><div class="grid">'+entryDoors.map((it,i)=>it.section===section?'<button data-entry="'+i+'" class="'+(it.on?'on':'')+'" aria-pressed="'+it.on+'" aria-label="'+itemName(it.label)+'">'+it.label.slice(-2)+'</button>':'').join('')+'</div>').join('')
  c.scrollTop=sy;return
  }
  if(!kitchen){
  let n=rooms.filter(r=>r.on).length
- c.innerHTML='<div class="sub"><span>已开启 &nbsp;<b>'+n+'</b> / 12</span><div><button data-all="1">全开</button><button data-all="0">全关</button></div></div>'+rooms.map((r,i)=>'<div class="row"><button class="rname '+(mode==='walk'&&room===i?'selected':'')+'" title="进入'+r.name+'" data-room="'+i+'">'+icon(r.icon)+r.name+icon('arr')+'</button>'+sw(r,i)+'</div>').join('')
+ c.innerHTML='<div class="sub"><span>'+tr('已开启')+' &nbsp;<b>'+n+'</b> / 12</span><div><button data-all="1">'+control('lightsOn')+'</button><button data-all="0">'+control('lightsOff')+'</button></div></div>'+rooms.map((r,i)=>'<div class="row"><button class="rname '+(mode==='walk'&&room===i?'selected':'')+'" title="'+tr('进入{room}',{room:tr(r.name)})+'" data-room="'+i+'">'+icon(r.icon)+tr(r.name)+icon('arr')+'</button>'+sw(r,i)+'</div>').join('')
  }else{
  let n=cabinets.filter(b=>b.on).length
- c.innerHTML='<div class="label">厨房视角</div><div class="kviews">'+['全景','水槽','灶台','冰箱'].map((t,i)=>'<button data-view="'+i+'" class="item '+(mode==='walk'&&room===2&&angle===i?'active':'')+'">'+t+'</button>').join('')+'</div>'+
- devices.map((d,i)=>'<div class="row"><button class="rname" data-device="'+i+'">'+icon(d.kind)+d.label+'</button>'+sw(d,i)+'</div>').join('')+
- '<div class="sub" style="border-top:1px solid var(--line);margin-top:12px;padding:11px 0"><span>橱柜 &nbsp;<b>'+n+'</b> / '+cabinets.length+'</span><div><button data-all="1">全开</button><button data-all="0">全关</button></div></div>'+
- [false,true].map(up=>'<div class="label">'+(up?'吊柜':'地柜')+'</div><div class="grid">'+cabinets.map((it,i)=>it.upper===up?'<button aria-label="'+it.label+'" aria-pressed="'+it.on+'" data-door="'+i+'" class="'+(it.on?'on':'')+'">'+it.label.slice(-2)+'</button>':'').join('')+'</div>').join('')
+ c.innerHTML='<div class="label">'+tr('厨房视角')+'</div><div class="kviews">'+['全景','水槽','灶台','冰箱'].map((t,i)=>'<button data-view="'+i+'" class="item '+(mode==='walk'&&room===2&&angle===i?'active':'')+'">'+tr(t)+'</button>').join('')+'</div>'+
+ devices.map((d,i)=>'<div class="row"><button class="rname" data-device="'+i+'">'+icon(d.kind)+tr(d.label)+'</button>'+sw(d,i)+'</div>').join('')+
+ '<div class="sub" style="border-top:1px solid var(--line);margin-top:12px;padding:11px 0"><span>'+tr('橱柜')+' &nbsp;<b>'+n+'</b> / '+cabinets.length+'</span><div><button data-all="1">'+control('openAll')+'</button><button data-all="0">'+control('closeAll')+'</button></div></div>'+
+ [false,true].map(up=>'<div class="label">'+tr(up?'吊柜':'地柜')+'</div><div class="grid">'+cabinets.map((it,i)=>it.upper===up?'<button aria-label="'+itemName(it.label)+'" aria-pressed="'+it.on+'" data-door="'+i+'" class="'+(it.on?'on':'')+'">'+it.label.slice(-2)+'</button>':'').join('')+'</div>').join('')
  }
  c.scrollTop=sy
 }
@@ -1631,7 +1654,7 @@ function locate(x,y){
 function hover(e){
  if(e.pointerType==='touch')return
  let it=hit(e.clientX,e.clientY),i=mode==='walk'?-1:locate(e.clientX,e.clientY)
- let title=it?it.label+' · '+instruction(it):i>=0?'进入'+rooms[i].name:''
+ let title=it?itemName(it.label)+' · '+instruction(it):i>=0?tr('进入{room}',{room:tr(rooms[i].name)}):''
  let tip=$('tip');tip.hidden=!title;view.style.cursor=title?'pointer':'grab'
  tip.style.left=clamp(e.clientX,68,W-68)+'px';tip.style.top=e.clientY-44+'px';if(tip.textContent!==title)tip.textContent=title
 }
@@ -1888,9 +1911,9 @@ function mixAudio(){
  }
  for(const [id,name,on] of [['musicSwitch','背景音乐',musicOn],['fxSwitch','场景音效',!mute]]){
    const b=$(id)
-   b.innerHTML=icon(on?'volume':'mute')+name
+   b.innerHTML=icon(on?'volume':'mute')+tr(name)
    b.setAttribute('aria-pressed',String(on))
-   b.title=(on?'关闭':'开启')+name
+   b.title=control(id==='musicSwitch'?(on?'muteMusic':'playMusic'):(on?'muteFX':'playFX'))
  }
 }
 $('mixToggle').onclick=()=>mixPanel($('mixPanel').hidden)
@@ -1901,15 +1924,15 @@ $('player').addEventListener('pointerdown',e=>{
 })
 function demoControls(){
  const ended=tour.time>=duration
- $('pauseDemo').innerHTML=icon(tour.paused?'play':'pause')+(ended?'重播':tour.paused?'继续':'暂停')
+ $('pauseDemo').innerHTML=icon(tour.paused?'play':'pause')+tr(ended?'重播':tour.paused?'继续':'暂停')
  $('tourAudio').innerHTML=icon(mute?'mute':'volume')
- $('tourAudio').title=mute?'开启音效':'关闭音效'
+ $('tourAudio').title=tr(mute?'开启音效':'关闭音效')
  $('tourAudio').ariaLabel=$('tourAudio').title
 }
 function fullControl(){
  const active=!!document.fullscreenElement
- $('tourFull').innerHTML=icon('full')+'<span>'+(active?'退出全屏':'全屏')+'</span>'
- $('tourFull').title=active?'退出全屏':'全屏'
+ $('tourFull').title=tr(active?'退出全屏':'全屏')
+ $('tourFull').innerHTML=icon('full')+'<span>'+$('tourFull').title+'</span>'
  $('tourFull').setAttribute('aria-label',$('tourFull').title)
  $('tourFull').setAttribute('aria-pressed',String(active))
 }
@@ -1918,11 +1941,26 @@ $('tourFull').onclick=async()=>{
    if(document.fullscreenElement)await document.exitFullscreen()
    else await $('player').requestFullscreen()
  }catch{
-   $('tourFull').title='当前浏览器无法切换全屏'
-   $('tourFull').querySelector('span').textContent='暂不支持'
+   $('tourFull').title=tr('当前浏览器无法切换全屏')
+   $('tourFull').querySelector('span').textContent=tr('暂不支持')
  }
 }
 document.addEventListener('fullscreenchange',fullControl)
+function refreshLanguage(){
+ $('sound').title=tr(mute?'开启音效':'关闭音效')
+ $('tip').hidden=$('toast').hidden=true
+ if(trackMessage)musicStatus(trackMessage.message,trackMessage.ready,trackMessage.values)
+ display.describe()
+ renderHints()
+ panel()
+ if(tour){
+   tour.index=-1
+   demoControls()
+   fullControl()
+   mixAudio()
+   present(tour.time,true)
+ }
+}
 function startDemo(){
  fullControl()
  if(tour)return
@@ -2019,7 +2057,7 @@ function present(time,seeking=false){
  if($('tourClock').textContent!==stamp)$('tourClock').textContent=stamp
  if(tour.index!==s.index){
    tour.index=s.index
-   $('film').ariaLabel=(s.index+1)+'/'+sequence.length+' '+(s.night?'夜景':'日景')+' '+s.stage.name
+   $('film').ariaLabel=(s.index+1)+'/'+sequence.length+' '+tr(s.night?'夜景':'日景')+' '+tr(s.stage.name)
  }
 }
 $('demo').onclick=startDemo
@@ -2093,7 +2131,7 @@ function drawScene(t){
  if(locked()){
  const item=hit(W/2,Ht/2)
  $('aim').classList.toggle('hot',!!item)
- const title=item?instruction(item)+item.label:''
+ const title=item?instruction(item)+(locale==='en'?' ':'')+itemName(item.label):''
  if($('aimText').textContent!==title)$('aimText').textContent=title
  }
 }
@@ -2105,7 +2143,7 @@ try{
  await loading(5,'正在解码室内材质与窗景')
  let loaded=0
  await Promise.all(pending.map(job=>job.then(()=>{
-   $('loadTask').textContent='材质与窗景已解码 · '+(++loaded)+' / '+pending.length
+   $('loadTask').textContent=tr('材质与窗景已解码')+' · '+(++loaded)+' / '+pending.length
  })))
  await loading(6,'正在编译着色器与上传贴图')
  for(const texture of slides)renderer.initTexture(texture)
@@ -2128,5 +2166,5 @@ try{
  requestAnimationFrame(frame)
 }catch(error){
  console.error(error)
- $('loadTask').textContent='场景载入失败，请刷新或检查 WebGL 2 支持。'
+ $('loadTask').textContent=tr('场景载入失败，请刷新或检查 WebGL 2 支持。')
 }

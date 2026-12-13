@@ -1,3 +1,4 @@
+import {t,locale} from './i18n.mjs'
 import {duration,sequence} from './tour.mjs'
 
 // Composite the live WebGL image and its chapter captions on the same animation frame.
@@ -54,10 +55,11 @@ export function projector(canvas){
    const title=wide==='intro'||wide==='end'
    const ink=wide&&!s.night?'#272c2b':'#ffffff'
    const gold=wide&&!s.night?'#a66227':'#ffce94'
-   let detail=s.detail
-   if(wide==='lights'&&!detail)detail=names[s.lights.at(-1)]+'亮灯'
-   const caption=detail||s.stage.name
-   const phase=wide==='lights'?'夜景   /   分区照明   '+s.lights.length+' / 12':s.night?'夜景   /   '+s.stage.name:wide?'日景   /   全屋':'日景   /   室内漫游'
+   let detail=t(s.detail)
+   if(wide==='lights'&&!detail)detail=t('{room}亮灯',{room:t(names[s.lights.at(-1)])})
+   const caption=detail||t(s.stage.name)
+   const phase=t(s.night?'夜景':'日景')+'   /   '+(wide==='lights'?t('分区照明')+'   '+s.lights.length+' / 12':
+     s.night?t(s.stage.name):wide?t('全屋'):t('室内漫游'))
    const shade=c.createLinearGradient(0,h-248*scale,0,h)
    const tint=ink==='#ffffff'?'18,19,20':'249,246,239'
    shade.addColorStop(0,'rgba('+tint+',0)')
@@ -67,14 +69,17 @@ export function projector(canvas){
    c.globalAlpha=Math.min(1,s.index===0?1:s.t/.32,wide==='plan'?1:remaining/.25)
    c.translate(w*.045,h-(portrait?Math.max(h*.15,210*scale):67*scale))
    c.scale(scale,scale)
-   function write(text,x,y,size,color,weight=500){
+   function write(text,x,y,size,color,weight=500,maxWidth=Infinity){
      c.font=weight+' '+size+'px "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif'
-     c.fillStyle=color;c.fillText(text,x,y)
+     c.fillStyle=color
+     if(Number.isFinite(maxWidth)&&c.measureText(text).width>maxWidth)c.fillText(text,x,y,maxWidth)
+     else c.fillText(text,x,y)
    }
    c.fillStyle=gold
    c.fillRect(0,-78,4,83)
-   write(title?'154.8 m²    /    3 室 2 厅 2 卫':phase,22,-57,19,gold,600)
-   write(caption,20,-2,title?44:39,ink,600)
+   const available=locale==='en'?w*(portrait?.87:.49)/scale-22:Infinity
+   write(title?t('154.8 m²    /    3 室 2 厅 2 卫'):phase,22,-57,19,gold,600,available)
+   write(caption,20,-2,title?44:39,ink,600,available)
    c.restore()
    c.save()
    c.translate(w*.045,h*.064);c.scale(scale,scale)

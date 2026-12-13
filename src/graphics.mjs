@@ -1,3 +1,5 @@
+import {t,control} from './i18n.mjs'
+
 const $=id=>document.getElementById(id)
 const tiers=[
  {msaa:0,filter:1,scale:.85,limit:1.7},
@@ -36,10 +38,10 @@ export function graphics(renderer,post,apply){
  let next=0,previous=0,stamp=0,first=0,last=0,intervals=0,reportAt=0,wasPaused=false
  for(const n of [2,4,8])if(available.includes(n))aa.add(new Option('MSAA '+n+'×',n))
  if(!post){
-   aa.replaceChildren(new Option(gl.getContextAttributes().antialias?'浏览器抗锯齿':'设备不支持','auto'))
+   aa.replaceChildren(new Option('','auto'))
    aa.disabled=true
  }
- for(const n of [4,8,16])if(n<=maxFilter)filter.add(new Option('三线性 + '+n+'× 各向异性',n))
+ for(const n of [4,8,16])if(n<=maxFilter)filter.add(new Option('',n))
  function valid(el,value){return [...el.options].some(o=>o.value===String(value))}
  try{
    const saved=JSON.parse(localStorage.getItem(storageKey))
@@ -52,6 +54,18 @@ export function graphics(renderer,post,apply){
    $('showFPS').checked=value;fps.hidden=!value
    save()
  }
+ function describe(){
+   const anisotropyText=n=>t('{n}× 各向异性',{n})
+   if(!post)aa.options[0].text=t(gl.getContextAttributes().antialias?'浏览器抗锯齿':'设备不支持')
+   for(const option of filter.options)if(+option.value>1)
+     option.text=t('三线性')+' + '+anisotropyText(option.value)
+   const {msaa,edge,trilinear,anisotropy}=applied
+   const strategy=[msaa?'MSAA '+msaa+'×':'',edge?t('边缘平滑'):''].filter(Boolean).join(' + ')
+   $('appliedAA').textContent=post?strategy||t('关闭'):aa.selectedOptions[0].text
+   $('appliedFilter').textContent=t(trilinear?'三线性':'双线性')+(anisotropy>1?' · '+anisotropyText(anisotropy):'')
+   reportAt=0
+ }
+ let applied
  function sync(refresh=true){
    const tier=tiers[settings.tier]
    const msaa=settings.aa==='auto'?Math.max(0,...available.filter(n=>n<=tier.msaa)):settings.aa==='edge'?0:Number(settings.aa)
@@ -61,10 +75,9 @@ export function graphics(renderer,post,apply){
    const edge=post&&(settings.aa==='edge'||settings.aa==='auto'&&(!msaa||settings.tier>=2))
    aa.value=settings.aa;filter.value=settings.filter;rate.value=settings.limit
    presets.forEach((button,i)=>button.setAttribute('aria-pressed',i===settings.tier))
-   const strategy=[msaa?'MSAA '+msaa+'×':'',edge?'边缘平滑':''].filter(Boolean).join(' + ')
-   $('appliedAA').textContent=post?strategy||'关闭':aa.selectedOptions[0].text
-   $('appliedFilter').textContent=(trilinear?'三线性':'双线性')+(anisotropy>1?' · '+anisotropy+'× 各向异性':'')
-   apply({...tier,msaa,trilinear,anisotropy,edge},refresh)
+   applied={...tier,msaa,trilinear,anisotropy,edge}
+   describe()
+   apply(applied,refresh)
    next=0;save()
  }
  presets.forEach((button,i)=>button.onclick=()=>{
@@ -85,6 +98,7 @@ export function graphics(renderer,post,apply){
  panel.onclick=e=>{if(e.target===panel)panel.close()}
  show(!!settings.visible);sync(false)
  return {
+   describe,
    mount(parent){panel.close();parent.append(fps,panel)},
    tick(t){
      const stamp=frameTime(t,next,settings.limit,t-previous)
@@ -99,17 +113,17 @@ export function graphics(renderer,post,apply){
      else intervals++
      last=stamp
    },
-   report(t,paused){
-     stamp=t
-     if(t<reportAt&&wasPaused===!!paused)return
+   report(now,paused){
+     stamp=now
+     if(now<reportAt&&wasPaused===!!paused)return
      wasPaused=!!paused
      const active=!paused&&intervals>0
      if(settings.visible){
        const value=active?1000*intervals/(last-first):0
-       fps.textContent=value.toFixed(1)+' FPS'+(paused?' · 暂停':active?'':' · 静止')
+       fps.textContent=value.toFixed(1)+' FPS'+(paused?' · '+control('paused'):active?'':' · '+t('静止'))
        fps.dataset.idle=String(!active)
      }
-     reportAt=t+500
+     reportAt=now+500
      if(paused)last=0
      first=last
      intervals=0

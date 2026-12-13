@@ -138,10 +138,34 @@ body #player #fps{top:5.9%;right:4.5%;left:auto;bottom:auto;transform:none}
 @media(max-width:560px){#mixPanel{right:50%;transform:translateX(50%)}#tourKeys #mixToggle{padding:0 5px}}
 @media(max-width:560px) and (orientation:portrait){#mixPanel{bottom:calc(88dvh - 202px)}}
 @media(max-height:510px) and (orientation:landscape){#mixPanel{bottom:auto;top:calc(100% + 9px);max-height:65vh;overflow:auto}}
+#language{font-size:12px;font-weight:650}
+#presets{margin-top:10px}
+:lang(en) .rname{font-size:13px;gap:6px;min-width:0;white-space:normal;text-align:left}
+:lang(en) .rname svg{flex-shrink:0}
+:lang(en) .rname .arr{display:none}
+:lang(en) .doorState{min-width:65px;font-size:11px}
+:lang(en) .sub button{padding-inline:4px}
+:lang(en) .item{font-size:11px;padding:0 2px}
+:lang(en) .tabs button{padding-inline:3px}
+:lang(en) #passages{flex:0 0 28%}
+:lang(en) .optionLine{font-size:13px}
+:lang(en) .loadCard{width:min(392px,100%)}
+#loadStep{white-space:nowrap}
+@media(max-width:1190px){:lang(en) nav button{font-size:12px;padding-inline:8px;gap:4px}}
+@media(min-width:821px) and (max-width:1020px){
+ .walk .top{gap:5px}.walk .buttons button{font-size:0;gap:0;padding-inline:10px}
+ .walk .brand{padding:7px 10px;gap:8px}.walk .meta{font-size:11px}
+}
+@media(max-width:1030px){:lang(en) #tourFull span{display:none}:lang(en) #tourKeys button{padding-inline:7px}}
+@media(max-width:950px){:lang(en) nav button{padding-inline:6px}:lang(en) .tools button{width:28px}}
+@media(max-width:610px){:lang(en) nav button{font-size:10px;padding-inline:2px}:lang(en) .meta span,:lang(en) .meta i:last-of-type{display:none}}
+@media(max-width:510px){:lang(en) h1{font-size:15px;letter-spacing:0}:lang(en) .meta{font-size:9px;letter-spacing:0}#controlHelp{white-space:normal;width:90vw;text-align:center}}
+@media(max-width:380px){#language{font-size:11px}header .top{gap:2px}.top .round{width:29px;height:29px}.brand .meta{display:none}.brand h1{font-size:14px;letter-spacing:0}:lang(en) .brand h1{font-size:13px}.walk .brand{padding-inline:4px}:lang(en) #tourKeys button{padding-inline:4px}}
 </style></head>
 <body><main id="workspace" inert><canvas id="view" tabindex="0" aria-label="三维住宅"></canvas>
-<header><div class="brand"><svg class="logo" viewBox="0 0 48 48"><g id="brandMark"><path d="M4 16 24 5l20 11v19L24 46 4 35Z" stroke="none" fill="#303635"/><path d="m4 16 20 11 20-11-20-11Z" stroke="none" fill="#e69a50"/><path d="m12 20 12-6.5L36 20m-12 7v19m-12-25v9l12 6.5 12-6.5v-9" stroke="#fff" stroke-width="2.2"/></g></svg><div><h1>尊崇大三居</h1><div class="meta">154.8 m²<i></i>3室2厅2卫<i></i>现代风格</div></div></div>
+<header><div class="brand"><svg class="logo" viewBox="0 0 48 48"><g id="brandMark"><path d="M4 16 24 5l20 11v19L24 46 4 35Z" stroke="none" fill="#303635"/><path d="m4 16 20 11 20-11-20-11Z" stroke="none" fill="#e69a50"/><path d="m12 20 12-6.5L36 20m-12 7v19m-12-25v9l12 6.5 12-6.5v-9" stroke="#fff" stroke-width="2.2"/></g></svg><div><h1>尊崇大三居</h1><div class="meta">154.8 m²<i></i>3室2厅2卫<i></i><span>现代风格</span></div></div></div>
 <div class="top"><div class="buttons layer"><button id="day" class="active" data-i="sun">日景</button><button id="night" data-i="moon">夜景</button></div>
+<button class="layer round" id="language" translate="no" title="Switch to English" aria-label="Switch to English">EN</button>
 <button class="layer round" id="graphics" title="图像设置" aria-label="图像设置" data-i="graphics"></button><button class="layer round" id="sound" title="关闭音效" data-i="volume"></button><button class="layer round" id="full" title="全屏" data-i="full"></button></div></header>
 <div class="hints" id="hints"></div>
 <div id="compass" class="compass"><b>N</b><svg viewBox="0 0 32 32"><path fill="#dc8247" d="M16 1 10 18l6-3 6 3z"/><path fill="currentColor" d="m16 31 6-12-6-3-6 3z"/></svg></div>
@@ -168,6 +192,7 @@ body #player #fps{top:5.9%;right:4.5%;left:auto;bottom:auto;transform:none}
 <div id="fps" hidden>0.0 FPS</div>
 <dialog id="displaySettings" aria-label="图像设置"><div class="settingBody">
 <div class="head"><span data-i="graphics">图像设置</span><button id="closeSettings" data-i="close" aria-label="关闭设置"></button></div>
+<label class="optionLine"><span>语言</span><select id="locale" translate="no"><option lang="zh-CN" value="zh-CN">简体中文</option><option lang="en" value="en">English</option></select></label>
 <div id="presets" role="group" aria-label="画质预设"><button data-tier>基础</button><button data-tier>中级</button><button data-tier>高级</button><button data-tier>极致</button></div>
 <label class="optionLine"><span>抗锯齿<small id="appliedAA"></small></span><select id="aa" aria-label="抗锯齿"><option value="auto">跟随画质</option><option value="0">关闭</option><option value="edge">边缘平滑</option></select></label>
 <label class="optionLine"><span>材质过滤<small id="appliedFilter"></small></span><select id="filter" aria-label="材质过滤"><option value="auto">跟随画质</option><option value="0">双线性</option><option value="1">三线性</option></select></label>
@@ -183,11 +208,11 @@ body #player #fps{top:5.9%;right:4.5%;left:auto;bottom:auto;transform:none}
 <div id="loadMusic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l12-3v11M9 9l12-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="15" rx="3" ry="2.5"/></svg><span id="loadTrack">正在准备演示配乐</span></div>
 </div></div>
 <!--
-3DSceneStudio Astra | CC-BY-SA-4.0 | https://creativecommons.org/licenses/by-sa/4.0/
+3DFloorPlan Astra | CC-BY-SA-4.0 | https://creativecommons.org/licenses/by-sa/4.0/
 Original prompt: 光年外的Ping (@xxuln1) | https://x.com/xxuln1/status/2131704883510202865
 Third-party materials retain their own terms. Floor plan reproduced as supplied.
 Textures and panoramas: Poly Haven (CC0) | https://polyhaven.com/license
 Three.js license follows.
 -->
 <!-- @license -->
-<script>window.onerror=function(msg){const task=document.getElementById('loadTask');if(task)task.textContent='载入失败，请检查 WebGL 2 支持并刷新页面。'}</script><script type="module">@script</script></body></html>
+<script>window.onerror=function(msg){const task=document.getElementById('loadTask');if(task)task.textContent=document.documentElement.lang==='en'?'Unable to load. Check WebGL 2 support and reload.':'载入失败，请检查 WebGL 2 支持并刷新页面。'}</script><script type="module">@script</script></body></html>

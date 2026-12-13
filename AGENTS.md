@@ -17,7 +17,7 @@
 - [src/app.js](src/app.js) 管理分阶段加载、Three.js 场景、灯光、镜面、设备与交互。[graphics.mjs](src/graphics.mjs) 管理画质和 FPS，[motion.mjs](src/motion.mjs) 处理指针输入与镜头平滑，[gallery.mjs](src/gallery.mjs) 生成电视画面。
 - [i18n.mjs](src/i18n.mjs) 管理简体中文和英文界面、交互提示与演示字幕。手动选择优先，否则按浏览器首选语言显示简体中文或英文。新增文案同步维护英文翻译，保留原始户型图及场景数据。
 - [navigation.mjs](src/navigation.mjs) 与 [picking.mjs](src/picking.mjs) 处理碰撞及拾取遮挡。[audio.mjs](src/audio.mjs) 与 [acoustics.mjs](src/acoustics.mjs) 处理 Web Audio 音效和空间传播。
-- [tour.mjs](src/tour.mjs) 定义网页和视频共用的 25 阶段时间轴、自动开门和镜头路径。玄关到客厅连续移动，其他两处过门和定点横摇结束后停留 0.8 秒。连续镜头只淡入淡出字幕，停留时保持实时绘制。[film.mjs](src/film.mjs) 合成画面与字幕，[music.mjs](src/music.mjs) 管理播放时钟，[score.mjs](src/score.mjs) 提供共用配乐。
+- [tour.mjs](src/tour.mjs) 管理两版共用的 25 阶段演示和默认移镜版 v5.1，[pan-tour.mjs](src/pan-tour.mjs) 定义横摇版 v3.1 的机位、角速度和 0.5 秒定格。定格只停相机。[film.mjs](src/film.mjs) 合成画面与字幕，[music.mjs](src/music.mjs) 管理播放时钟，[score.mjs](src/score.mjs) 按版本合成配乐。
 - [tools/](tools/) 包含逐帧导出、配乐混音和视频编码脚本。[export-paths.mjs](tools/export-paths.mjs) 定义版本和输出路径。`.cache/` 存放临时文件，`output/` 存放本地成片与 [Playwright 脚本及测试截图](output/playwright/)。
 - [showcase.mjs](output/playwright/showcase.mjs) 从离线网页采集全屋、厨房和夜景的中英文 [介绍图](screenshots/)，每种语言三张，尺寸为 856×480。
 
@@ -38,7 +38,7 @@
 
 - 浏览器测试使用本机 Microsoft Edge。`test`、`test:i18n` 和 `test:tour` 读取生成页，运行前先构建。`test:spatial` 直接打包源码并注入检查逻辑。检查测试产生的截图差异，只提交与本阶段相关的变更。
 - 网页默认使用高级画质，帧率跟随屏幕。视频在独立浏览器上下文中使用简体中文和极致画质，按固定 1080p、60 FPS 逐帧导出，不改动网页帧率设置，右上角只显示帧率。`test:tour` 可用 `data-debug-frame` 单独验证帧号，无需编码成片。
-- 网页预览和视频导出是独立步骤。用户只要求预览时不运行视频导出，导出新版本时保留已有成片。
+- 网页预览和视频导出是独立步骤。只要求预览时不导出。用户要求导出但未指定版本时，先请用户选择移镜版 v5.1 或横摇版 v3.1。已指定时直接用 `npm.cmd run video -- v5.1` 或 `npm.cmd run video -- v3.1`，保留已有成片。详见 [导出入口](tools/video.mjs)。
 
 ## 项目文档
 

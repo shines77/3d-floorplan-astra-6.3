@@ -335,10 +335,21 @@ function doorway(x,z,w,a=0,main=false){
 doorway(4.85,0,1.08,0,true);doorway(8.155,0,.87);doorway(2.915,3.34,.95,pi);doorway(2.92,4.83,.92);doorway(10.44,4.145,.95,pi/2);doorway(13.135,3.35,.83,pi);doorway(2.28,4.32,.8,-pi/2)
 box(8.82,2.59,1.68,.14,.49,1.64,wall,0,high)
 for(let z of [.86,2.5])box(8.82,1.18,z,.085,2.36,.051,black,0,high)
-for(let x of [.66,2.84,4.14,9.93,11.53,13.81]){
- for(let i=-4;i<=4;i++){
- let p=i%2?sand:cream
- cyl(x+i*.049,1.39,9.09+(i%2)*.071,.059,2.73,p,high,.072,12)
+const drape=cloth(0xb4a493),sheer=cloth(0xfffff6)
+drape.side=sheer.side=T.DoubleSide
+sheer.transparent=true;sheer.opacity=.43;sheer.depthWrite=false
+for(let [cx,w] of [[1.715,2.35],[7.025,5.82],[12.695,2.34]]){
+ box(cx,2.764,9.05,w+.32,.078,.21,wall,.014,high)
+ for(let s of [-1,1]){
+ let x=cx+s*w*.5
+ for(let l=0;l<2;l++){
+ let width=l?.47:.74
+ sheet(high,72,20,width,2.7,(u,v)=>{
+ let f=u*tau*(l?5.5:9)+.31*cos(13*u)+.24*sin(v*3+u*12)
+ return [x+s*(.21-u*width*(1.094-v*.154)),.028+2.721*v+.011*sin(f)*Math.pow(1-v,6),
+ (l?9.006:9.142)+(.043+v*.01)*sin(f)+.006*sin(3*f)+.014*cos(v*6+u*4)]
+ },l?drape:sheer)
+ }
  }
 }
 box(7.2,H+.06,4.65,14.4,.12,9.3,wall,0,inside)
@@ -403,11 +414,20 @@ function chair(x,z,a=0,m=sand,scale=1,lounge=false){
  if(lounge){box(s*.239,.539,0,.08,.26,.47,m,.039,p);box(s*.239,.673,0,.079,.027,.43,walnut,.013,p)}
  }
  box(0,.68,-.218,.48,.29,.1,m,.049,p).rotation.x=-.13
+ if(lounge)cushion(p,0,.633,-.098,.416,.31,.147,m===cognac?checks:sand,-.278,.035,-.104)
  tube([[-.238,.767,-.16],[-.17,.787,-.273],[0,.793,-.289],[.17,.787,-.273],[.238,.767,-.16]],.022,walnut,p)
 }
 function lamp(x,y,z,i,p=base){
- cyl(x,y+.024,z,.116,.047,brass,p);cyl(x,y+.172,z,.013,.317,brass,p)
- cyl(x,y+.336,z,.113,.18,bulb(i),p,.155);ring(x,y+.247,z,.155,.007,brass,p)
+ cyl(x,y+.012,z,.108,.021,espresso,p)
+ cyl(x,y+.028,z,.101,.017,brass,p,.11)
+ cyl(x,y+.162,z,.008,.28,brass,p)
+ ball(x,y+.109,z,.072,.091,.072,trav,p)
+ const m=bulb(i,0xffc47e);m.side=T.DoubleSide
+ sheet(p,108,3,1,.21,(u,v)=>{
+ let a=u*tau,r=.159-.046*v+.004*cos(a*54)
+ return [x+r*sin(a),y+.231+.214*v,z+r*cos(a)]
+ },m)
+ for(let [dy,r] of [[.231,.159],[.445,.113]])ring(x,y+dy,z,r,.0038,brass,p)
 }
 function closet(x,z,w,a=0,h=2.48,depth=.54){
  shadow(x,z,w,depth,a)
@@ -463,34 +483,114 @@ function television(x,z,a,w){
  reflector(x-.069*sin(a),1.095,z-.069*cos(a),a,new T.PlaneGeometry(w*.866,w*.47),true)
  box(0,.477,.06,w*.54,.081,.1,black,.023,p);plant(w*.403,.45,.05,.29,p)
 }
+// Parametric upholstery: the stuffed centre narrows to a sewn edge.
+function sheet(parent,nu,nv,w,h,point,material){
+ const g=new T.PlaneGeometry(1,1,nu,nv),{position,uv}=g.attributes
+ for(let i=0;i<position.count;i++){
+ const u=uv.getX(i),v=uv.getY(i)
+ position.setXYZ(i,...point(u,v));uv.setXY(i,u*w,v*h)
+ }
+ g.computeVertexNormals()
+ return mesh(g,material,0,0,0,parent)
+}
+function cord(parent,points,r,m,closed=true){
+ const line=new T.CatmullRomCurve3(points.map(x=>new V(...x)),closed)
+ mesh(new T.TubeGeometry(line,points.length*2,r,5,closed),m,0,0,0,parent)
+}
+function cushion(p,x,y,z,w,h,d,m,tilt=0,turn=0,lean=0){
+ const b=group(x,y,z,0,p);b.rotation.set(tilt,turn,lean,'YXZ')
+ const phase=rand()*tau
+ function point(u,v,front){
+ const a=2*u-1,f=2*v-1
+ const fullness=Math.max(0,(1-a*a)*(1-f*f))**.48
+ const fold=(sin(31*a+4*f+phase)*f**6+sin(28*f+phase)*a**6)*.008
+ return [a*w*.5*(.946+.054*f*f),f*h*.5*(.933+.067*a*a),
+ .019*sin(3*a+phase)*f*f+.01*cos(6*f)*a*a+front*fullness*(d*.5+fold*2.6)]
+ }
+ sheet(b,20,18,w,h,(u,v)=>point(u,v,1),m)
+ sheet(b,20,18,w,h,(u,v)=>point(1-u,v,-1),m)
+ let path=[]
+ for(let j=0;j<4;j++)for(let i=0;i<10;i++){
+ const t=i/10;path.push(point([t,1,1-t,0][j],[0,t,1,1-t][j],0))
+ }
+ cord(b,path,.0035,m)
+ return b
+}
+// Roll the duvet over both mattress edges, then gather a separate throw across the foot.
+function bedding(p,w,accent){
+ const s=w/2,phase=rand()*tau
+ const sweep=(u,v,throwLayer)=>{
+ let t=(2*u-1)*(s+(throwLayer?.49:.34)),r=Math.abs(t)
+ const z=throwLayer?.989-v*.57+.046*sin(t*3+.68)+.018*sin(t*9):1.218-v*1.69+.021*cos(t*6)
+ let a=Math.max(0,r-s+.053),fall=Math.max(0,z-.94)
+ let edge=clamp(a/.13,0,1),bend=clamp(fall/.14,0,1)
+ let fold=.012*sin(11*t+z*4+phase)+.007*sin(23*t+z*8)+.004*sin(56*t-6*z+phase)
+ let xx=Math.sign(t)*(r-a+(.12+(throwLayer?.035:0))*Math.tanh(10*a)+edge*(.018*sin(z*21)+.012*sin(z*44+phase)))
+ let yy=.663-Math.max(0,a-.04)**1.25-Math.max(0,fall-.065)**1.22
+ yy+=fold*(1-.68*edge)+.009*cos(15*z+3*t)+.005*sin(34*z-4*t)
+ if(throwLayer)yy+=.037+.005*cos(v*43+t*2)
+ else yy+=.038*Math.exp(-(((v-.901)*25)**2))
+ return [xx,yy,z-fall+.14*Math.tanh(fall*8)+bend*fold]
+ }
+ for(let top of [false,true]){
+ let m=(top?accent:cream).clone()
+ m.onBeforeCompile=cream.onBeforeCompile;m.side=T.DoubleSide
+ sheet(p,80,top?24:40,w+.75,top?.56:1.69,(u,v)=>sweep(u,v,top),m)
+ const row=v=>Array.from({length:61},(_,i)=>sweep(i/60,v,top))
+ cord(p,row(1),top?.005:.009,m,false)
+ if(top){
+ for(let v of [.08,.115,.879,.914])cord(p,row(v),.0028,sand,false)
+ for(let side of [0,1])for(let i=0;i<38;i++){
+ let [x,y,z]=sweep(side,(i+.5)/38,true)
+ leg(p,x,y-.046-rand()*.034,z+rand()*.012,x,y,z,.0028,accent)
+ }
+ }
+ }
+}
 function bed(x,z,angle,width,i,accent){
  let p=group(x,.015,z,angle,base),s=width/2
  shadow(x,z,width+.09,2.16,angle)
  rug(x+sin(angle)*.49,z+cos(angle)*.49,width+.88,1.84,i===4?sage:sand,angle)
- box(0,.204,0,width+.096,.304,2.065,walnut,.063,p)
- box(0,.533,-1.037,width+.177,.997,.122,accent,.057,p)
- for(let k of [-1,1])box(k*s/2,.678,-.949,s-.015,.646,.096,sand,.041,p)
- box(0,.428,0,width,.236,2.04,cream,.099,p)
- box(0,.565,.22,width+.111,.217,1.686,cream,.105,p)
- box(0,.671,-.417,width+.115,.11,.276,cream,.051,p)
- for(let k of width>1.4?[-1,1]:[0]){
- box(k*s*.481,.712,-.704,s*.93,.209,.413,cream,.104,p).rotation.x=.33
- box(k*s*.282,.78,-.542,.439,.188,.34,i===4?cognac:accent,.091,p).rotation.x=.42
+ box(0,.108,0,width-.18,.131,1.845,espresso,.016,p)
+ box(0,.235,0,width+.096,.222,2.065,walnut,.028,p)
+ box(0,.611,-1.037,width+.21,1.09,.122,walnut,.035,p)
+ for(let k=0;k<6;k++){
+ let xx=(k-2.5)*(width+.158)/6
+ box(xx,.753,-.943,(width+.158)/6-.009,.727,.118,sand,.041,p)
  }
- box(0,.687,.677,width+.126,.091,.559,accent,.044,p)
- for(let j=0;j<8;j++)box(0,.734,.45+.024*j,width+.09,.006,.008,sand,0,p)
+ box(0,.445,0,width,.201,2.04,cream,.074,p)
+ box(0,.551,.109,width+.039,.148,1.855,cream,.065,p)
+ bedding(p,width,accent)
+ for(let k of width>1.4?[-1,1]:[0]){
+ cushion(p,k*s*.481,.854,-.696,s*.97,.516,.256,cream,-.418,k*-.045,k*.051)
+ cushion(p,k*s*.39,.785,-.472,.447,.392,.239,k===1?checks:accent,-.426,k*-.139,k*.114)
+ }
+ if(width>1.4)cushion(p,.033,.749,-.289,.536,.269,.183,i===4?cognac:sand,-.435,.03,-.055)
  for(let k of [-1,1]){
  if(i===6&&k===-1)continue
  let xx=k*(s+.314)
  box(xx,.268,-.742,.483,.482,.475,walnut,.024,p)
- box(xx,.29,-.494,.441,.363,.024,oak,.01,p);box(xx,.531,-.742,.49,.042,.485,trav,.015,p)
+ for(let j of [0,1]){
+ box(xx,.17+j*.181,-.494,.45,.172,.024,oak,.006,p)
+ box(xx,.211+j*.181,-.472,.117,.009,.023,brass,.003,p)
+ }
+ box(xx,.525,-.742,.49,.032,.485,trav,.008,p)
  lamp(xx,.551,-.742,i,p)
  }
 }
 bed(13.16,7.18,-pi/2,1.83,4,navy);bed(1.23,7.59,pi/2,1.53,5,sage);bed(1.23,.99,pi/2,1.24,6,cognac)
 closet(3.196,1.032,1.801,-pi/2);closet(1.144,5.989,2.1);closet(13.99,4.22,1.49,-pi/2);closet(12.77,4.69,1.891,pi)
 television(3.317,7.522,-pi/2,1.499);television(10.74,7.33,pi/2,1.536)
-art(14.28,1.74,7.18,1.27,.831,-pi/2);art(.12,1.74,7.6,1.3,.831,pi/2)
+for(let [x,z,a,w,id] of [[14.305,7.18,-pi/2,1.83,4],[.093,7.59,pi/2,1.53,5]]){
+ const p=group(x,0,z,a,high),s=w/2
+ box(0,1.407,.016,w+.292,2.797,.032,mat(0xb7aa99,marble),.005,p)
+ for(let side of [-1,1]){
+ box(side*(s+.478),1.403,.018,.65,2.79,.036,espresso,0,p)
+ for(let j=0;j<14;j++)box(side*(s+.185+j*.045),1.406,.049,.034,2.783,.028,walnut,.004,p)
+ box(side*(s+.15),1.399,.042,.013,2.762,.02,bulb(id),0,p)
+ }
+ art(0,1.814,.067,1.54,.791,0,p)
+}
 box(.428,.77,2.58,.688,.078,1.243,oak,.032);box(.387,.39,3.019,.585,.739,.331,walnut)
 chair(1.064,2.513,-pi/2,sage)
 books(.416,.813,2.16)
@@ -517,13 +617,18 @@ box(0,.212,0,2.539,.24,.964,walnut,.07,sofa)
 box(0,.531,-.391,2.6,.716,.264,sand,.119,sofa)
 for(let i=-1;i<=1;i++){
  box(i*.751,.414,.097,.743,.249,.771,cream,.094,sofa)
- box(i*.751,.728,-.204,.742,.547,.239,cream,.106,sofa).rotation.x=-.24
+ cushion(sofa,i*.757,.748,-.198,.798,.613,.312,cream,-.224,.014*i,.026*i)
+ const seam=[]
+ for(let j=0;j<52;j++){
+ const a=tau*j/52,round=v=>Math.sign(v)*Math.abs(v)**.23
+ seam.push([i*.751+.355*round(cos(a)),.495,.097+.368*round(sin(a))])
+ }
+ cord(sofa,seam,.0042,sand)
 }
 for(let s of [-1,1]){
  box(s*1.226,.485,.064,.225,.499,.865,cream,.106,sofa)
  for(let j=0;j<2;j++){
- let b=box(s*(.905-j*.338),.722,.06+j*.049,.439,.451,.176,j?cognac:navy,.087,sofa)
- b.rotation.set(-.277,-s*.37,s*(.25-j*.59))
+ cushion(sofa,s*(.881-j*.365),.731,.043+j*.138,.456,.456,.215,j?(s<0?checks:cognac):navy,-.292,-s*.382,s*(.24-j*.58))
  }
  cyl(6.998,.25,7.046+s*1.598,.104,.487,brass,base,.164)
  cyl(6.998,.507,7.046+s*1.598,.278,.048,walnut)

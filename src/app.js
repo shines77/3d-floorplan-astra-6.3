@@ -653,21 +653,39 @@ function art(x,y,z,w,h,a=0,p=high){
  mesh(new T.PlaneGeometry(w-.121,h-.121),artMat,0,0,.029,g)
 }
 // Reflectors use their own camera layer to prevent mirror recursion.
+// Use the same edge filter for the main image and reflections, in each target's UV space.
+const edgeFilter=`
+ uniform bool smoothEdges;
+ vec3 resolveEdge(sampler2D image,vec2 coord,vec3 mid,vec2 px){
+   vec3 a=texture2D(image,coord-vec2(px.x,0.)).rgb;
+   vec3 b=texture2D(image,coord+vec2(px.x,0.)).rgb;
+   vec3 c=texture2D(image,coord-vec2(0.,px.y)).rgb;
+   vec3 d=texture2D(image,coord+vec2(0.,px.y)).rgb;
+   vec3 lum=vec3(.2126,.7152,.0722);
+   float x=abs(dot(a-b,lum)),y=abs(dot(c-d,lum));
+   float curvature=abs(dot(.25*(a+b+c+d)-mid,lum));
+   float k=.53*smoothstep(.015,.13,curvature/(.14+dot(mid,lum)));
+   return mix(mid,.5*mix(c+d,a+b,(.001+y)/(.002+x+y)),k);
+ }`
 const mirrors=[]
 function reflector(x,y,z,a,geometry,isTV=false){
  const m=new Reflector(geometry,{
- textureWidth:isTV?480:704,textureHeight:isTV?270:440,multisample:0,clipBias:.001,
+ textureWidth:1,textureHeight:1,clipBias:.001,
  shader:{...Reflector.ReflectorShader,fragmentShader:`
  uniform sampler2D tDiffuse;
  varying vec4 vUv;
+ ${edgeFilter}
  void main(){
- vec3 col=texture2DProj(tDiffuse,vUv).rgb;
+ vec2 coord=vUv.xy/vUv.w;
+ vec3 col=texture2D(tDiffuse,coord).rgb;
+ if(smoothEdges)col=resolveEdge(tDiffuse,coord,col,1./vec2(textureSize(tDiffuse,0)));
  gl_FragColor=vec4(${isTV?'min(col,vec3(2.1))*.057+vec3(.004,.006,.009)':'col*vec3(.84,.89,.92)'},1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`}})
  m.position.set(x,y,z);m.rotation.y=a;m.layers.set(1);scene.add(m)
- mirrors.push({m,isTV})
+ m.material.uniforms.smoothEdges={value:false}
+ mirrors.push({m,isTV,target:m.getRenderTarget()})
 }
 camera.layers.enable(1)
 let livingTV
@@ -1693,19 +1711,7 @@ const pass=new T.ShaderMaterial({
  fragmentShader:`
  varying vec2 tc;
  uniform sampler2D colorMap,depthMap;
- uniform bool smoothEdges;
- // Blend along the local edge, suppressing staircase pixels without blurring flat surfaces.
- vec3 resolveEdge(vec3 mid,vec2 px){
-   vec3 a=texture2D(colorMap,tc-vec2(px.x,0.)).rgb;
-   vec3 b=texture2D(colorMap,tc+vec2(px.x,0.)).rgb;
-   vec3 c=texture2D(colorMap,tc-vec2(0.,px.y)).rgb;
-   vec3 d=texture2D(colorMap,tc+vec2(0.,px.y)).rgb;
-   vec3 lum=vec3(.2126,.7152,.0722);
-   float x=abs(dot(a-b,lum)),y=abs(dot(c-d,lum));
-   float curvature=abs(dot(.25*(a+b+c+d)-mid,lum));
-   float k=.53*smoothstep(.015,.13,curvature/(.14+dot(mid,lum)));
-   return mix(mid,.5*mix(c+d,a+b,(.001+y)/(.002+x+y)),k);
- }
+ ${edgeFilter}
  uniform mat4 invP;
  uniform vec2 size;
  vec3 pos(vec2 uv){
@@ -1717,7 +1723,7 @@ const pass=new T.ShaderMaterial({
  vec4 c=texture2D(colorMap,tc);
  if(c.a<.003){gl_FragColor=vec4(0.);return;}
  vec2 pix=1./size;
- if(smoothEdges&&c.a>.995)c.rgb=resolveEdge(c.rgb,pix);
+ if(smoothEdges&&c.a>.995)c.rgb=resolveEdge(colorMap,tc,c.rgb,pix);
  vec3 p=pos(tc);
  vec3 l=p-pos(tc-vec2(pix.x,0.)),r=pos(tc+vec2(pix.x,0.))-p;
  vec3 u=pos(tc+vec2(0.,pix.y))-p,d=p-pos(tc-vec2(0.,pix.y));
@@ -1750,10 +1756,17 @@ function renderFrame(){
    livingTV.material.map=slides[(slide+Number(night))%slides.length]
    livingTV.material.color.setScalar(night?.48:.86)
  }
- for(let {m,isTV} of mirrors){
- const q=m.position
- const nearby=isTV?q.x<3.6?pose.x<3.6:q.x>10.44?pose.x>10.44:pose.x>3.6&&pose.x<10.44:camera.position.distanceToSquared(q)<4.6
- m.visible=usePost&&mode==='walk'&&nearby&&!(isTV&&livingTV.visible)
+ for(const {m,isTV,target} of mirrors){
+   const q=m.position
+   const nearby=isTV?q.x<3.6?pose.x<3.6:q.x>10.44?pose.x>10.44:pose.x>3.6&&pose.x<10.44:camera.position.distanceToSquared(q)<4.6
+   const visible=usePost&&mode==='walk'&&nearby&&!(isTV&&livingTV.visible)
+   if(m.visible&&!visible)target.dispose()
+   m.visible=visible
+   if(!visible)continue
+   // A projected reflection uses the camera's aspect, not the dimensions of the glass.
+   const pixels=quality.limit*1e6*(isTV?.12:.28)
+   const scale=Math.min(renderer.getPixelRatio()*quality.scale,Math.sqrt(pixels/(W*Ht)))
+   target.setSize(Math.max(1,Math.round(W*scale)),Math.max(1,Math.round(Ht*scale)))
  }
  if(!usePost){renderer.render(scene,camera);return}
  renderer.getDrawingBufferSize(vpSize)
@@ -1776,6 +1789,13 @@ const display=graphics(renderer,usePost,(options,refresh)=>{
    buffer.dispose();buffer=makeBuffer(options.msaa)
    pass.uniforms.colorMap.value=buffer.texture
    pass.uniforms.depthMap.value=buffer.depthTexture
+ }
+ for(const {m,target} of mirrors){
+   if(target.samples!==options.msaa){
+     target.dispose()
+     target.samples=options.msaa
+   }
+   m.material.uniforms.smoothEdges.value=options.edge
  }
  pass.uniforms.smoothEdges.value=options.edge
  dirty=true

@@ -6,7 +6,7 @@ const maps=Object.fromEntries(fs.readdirSync('src/maps').map(n=>{
 }))
 const code=esbuild.buildSync({
   stdin:{contents:fs.readFileSync('src/app.js','utf8')+
-    '\nObject.assign(window,{renderer,burners,drawScene,invalidate:()=>dirty=true,space,rooms,passages,animateTo,sequenceItems,sample,duration,moveLeaf,enter,devices,hit,toggle,instruction,entryDoors,getPose:()=>pose,getSound:()=>sound})',
+    '\nObject.assign(window,{renderer,mirrors,getBuffer:()=>buffer,pass,burners,drawScene,invalidate:()=>dirty=true,space,rooms,passages,animateTo,sequenceItems,sample,duration,moveLeaf,enter,devices,hit,toggle,instruction,entryDoors,getPose:()=>pose,getSound:()=>sound})',
     resolveDir:require('path').resolve('src')},
   bundle:true,define:{__RESIDENCE_MAPS__:JSON.stringify(maps)},write:false
 }).outputFiles[0].text
@@ -40,6 +40,24 @@ const code=esbuild.buildSync({
     await p.mouse.click(40,32)
     console.log(await p.evaluate(async()=>{
       const check=(ok,info)=>{if(!ok)throw Error(info)}
+      enter(9)
+      const aa=document.getElementById('aa')
+      const gl=renderer.getContext()
+      if(!aa.disabled){
+        for(const value of ['0','edge','auto']){
+          aa.value=value
+          aa.dispatchEvent(new Event('change'))
+          drawScene(performance.now())
+          const active=mirrors.filter(({m,isTV})=>m.visible&&!isTV)
+          check(active.length>0,'No bathroom reflection')
+          for(const {m,target} of active){
+            check(Number.isInteger(target.samples)&&target.samples===getBuffer().samples,'Incorrect reflection MSAA')
+            check(m.material.uniforms.smoothEdges.value===pass.uniforms.smoothEdges.value,'Incorrect edge filter')
+            check(target.width>1&&target.height>1,'Missing reflection texture')
+          }
+          check(gl.getError()===gl.NO_ERROR,'Invalid reflection target')
+        }
+      }
       const pickMs={}
       for(const [id,x,y,label] of [[3,535,351,'入户门'],[2,367,345,'水龙头']]){
         enter(id)

@@ -36,7 +36,7 @@ export function graphics(renderer,post,apply){
  }
  function sync(refresh=true){
    const tier=tiers[settings.tier]
-   const msaa=settings.aa==='auto'?Math.max(0,...available.filter(n=>n<=tier.msaa)):+settings.aa
+   const msaa=settings.aa==='auto'?Math.max(0,...available.filter(n=>n<=tier.msaa)):settings.aa==='edge'?0:Number(settings.aa)
    const quality=settings.filter==='auto'?tier.filter:+settings.filter
    const anisotropy=Math.min(maxFilter,Math.max(1,quality))
    const trilinear=quality>0

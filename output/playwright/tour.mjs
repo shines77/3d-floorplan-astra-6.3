@@ -186,32 +186,32 @@ for(let t=0;t<duration;t+=.1){
 assert.equal(maxDoors,2)
 assert.deepEqual([...devices],[0,1,2,3,4,5,17])
 const pan=tours['v3.1']
-assert.equal(pan.duration,144.6)
+assert.equal(pan.duration,135.9)
 assert.equal(pan.score.beat,147/160)
-assert.equal(pan.score.bars,39)
+assert.equal(pan.score.bars,37)
 // The original entry sweep covered 23.75° in 4.75 seconds.
 const foyer=pan.sequence[1]
-assert.equal(foyer.pass,4.75*3/4)
+assert(Math.abs(foyer.travel-4.75/(4/3*.9))<=.025)
 assert(Math.abs(foyer.motion(0).yaw*180/Math.PI+19.75)<1e-8)
 assert.deepEqual(pan.sequence.map(s=>s.name),sequence.map(s=>s.name))
 assert(!pan.cues().some(e=>e.id===-2),'Already open doors must not trigger sound')
 assert.deepEqual(pan.cues().filter(e=>e.id>=0).map(e=>[e.id,e.on]),
  tours['v5.1'].cues().filter(e=>e.id>=0).map(e=>[e.id,e.on]))
-for(const shot of pan.sequence.filter(s=>!s.wide)){
- const stop=shot.start+shot.travel,end=pan.sample(stop+1e-7)
- const before=shot.motion(shot.pass-.001),via=shot.motion(shot.pass),after=shot.motion(shot.pass+.001)
- const direction=Math.sign(via.yaw-before.yaw)
- assert(Math.abs((end.pose.yaw-via.yaw)*180/Math.PI-5*direction)<1e-8)
- for(const state of end.levels.values())assert.deepEqual(state,{on:false,v:0})
- assert(Math.abs((after.yaw-via.yaw)/(via.yaw-before.yaw)-1)<.005)
- for(const axis of ['x','y','z','pitch','fov'])assert.equal(end.pose[axis],via[axis])
- assert(Math.abs(shot.seconds-shot.travel-.8)<1e-8)
- assert.notEqual(pan.sample(stop-.1).pose.yaw,end.pose.yaw)
- for(let i=1;i<fps*.8;i++){
-   const held=pan.sample(stop+i/fps)
-   assert.deepEqual(held.pose,end.pose)
-   assert(held.t>end.t)
-   if(shot.zone===0)assert(held.tvTime>end.tvTime)
+const headings=[4,231,-17,36,-5,81,186,-10,77,67,-65,-60,241,123,92,36,245,218,6,62]
+for(const [index,shot] of pan.sequence.filter(s=>!s.wide).entries()){
+ const cut=Math.round((shot.start+shot.seconds)*fps),stop=cut-.8*fps
+ const first=pan.sample(stop/fps),last=pan.sample((cut-1)/fps)
+ assert(Math.abs(first.pose.yaw*180/Math.PI-headings[index])<1e-8)
+ assert.notEqual(pan.sample((stop-1)/fps).pose.yaw,first.pose.yaw)
+ assert.notEqual(pan.sample(cut/fps).stage,shot)
+ // Kitchen actions may complete while the camera is stationary.
+ for(const state of last.levels.values())assert.deepEqual(state,{on:false,v:0})
+ for(let i=stop+1;i<cut;i++){
+   const held=pan.sample(i/fps)
+   assert.equal(held.stage,shot)
+   assert.deepEqual(held.pose,first.pose)
+   assert(held.t>first.t)
+   if(shot.zone===0)assert(held.tvTime>first.tvTime)
  }
 }
 const b=await chromium.launch({channel:'msedge',args:['--enable-gpu','--enable-unsafe-swiftshader']})

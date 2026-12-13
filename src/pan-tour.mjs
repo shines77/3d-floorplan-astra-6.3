@@ -1,24 +1,20 @@
-// Keep the original sweep and run it a third faster, including the final 5°.
-// Round the total travel to 50 ms so cuts land on 60 FPS frame boundaries.
+// Preserve both original headings. The previous 4/3 rate is reduced by 10%.
+// Round travel to 50 ms so cuts land on 60 FPS frame boundaries.
 function pan(name,zone,originalSeconds,x,z,to,speed,tilt,y,fov,options={}){
- const sweep=(originalSeconds-.5)*speed,rate=speed*4/3,extra=5*Math.sign(speed)
- const pass=sweep/rate,travel=Math.round((sweep+extra)/rate*20)/20
- const extension=travel-pass,hold=.8,[dx,dz]=options.drift??[0,0]
+ const originalTravel=originalSeconds-.5,sweep=originalTravel*speed
+ const travel=Math.round(originalTravel/1.2*20)/20
+ const brake=.4,span=travel-brake/2,hold=.8,[dx,dz]=options.drift??[0,0]
  function motion(time){
-   const u=Math.min(time/pass,1),t=.82*u+.18*u*u*(3-2*u)
-   let heading=to-sweep*(1-t)
-   if(time>pass){
-     // Hermite interpolation matches the incoming angular velocity and
-     // reaches zero velocity at the new hold without pausing at the old one.
-     const v=Math.min(1,(time-pass)/extension)
-     heading+=extra*v*v*(3-2*v)+.82*rate*extension*v*(1-v)**2
-   }
+   // Finish braking before the hold begins, at the original endpoint.
+   const remaining=Math.max(0,travel-time)
+   const u=remaining<brake?1-remaining**2/(2*brake*span):time/span
+   const t=.82*u+.18*u*u*(3-2*u),heading=to-sweep*(1-t)
    return {x:x+dx*t,y,z:z+dz*t,yaw:heading*Math.PI/180,pitch:tilt*Math.PI/180,r:0,fov}
  }
- return {name,zone,seconds:travel+hold,pass,travel,hold,motion,night:false,...options}
+ return {name,zone,seconds:travel+hold,travel,hold,motion,night:false,...options}
 }
 
-// Headings are clockwise from north. Each heading is now a through point.
+// Headings are clockwise from north.
 export const panShots=[
  pan('玄关',3,5.25,4.83,4.33,4,5,8,1.46,58),
  pan('客厅',0,7.25,9.18,4.64,231,5,10,1.5,58,{drift:[-.23,.16]}),

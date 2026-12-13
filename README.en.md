@@ -59,7 +59,7 @@ Choose a style next to **Tour** in the bottom toolbar, then click **Tour** to pl
 | Style | Runtime | Camera and music |
 | --- | --- | --- |
 | Walkthrough v5.1 (default) | About 2 min 45 sec | The camera waits for the front door to open, walks through the entryway and turns toward the TV. It pauses for 0.8 seconds before entering the kitchen and the en suite. The wide kitchen view leads into a continuous push toward the faucet. |
-| Panning v3.1 | 2 min 27 sec | Slow pans follow the original v3 tempo. Each interior and balcony shot ends with a half-second camera hold while the TV and sound continue. The kitchen cuts straight to the faucet. The arrangement changes as night falls and the rooms light up. |
+| Panning v3.1 | About 3 min 42 sec | The score spans 60 bars at the original v3 tempo. Each interior and balcony shot pans 15° past its former stopping point, slows to a stop and holds for 0.8 seconds while the TV and sound continue. The kitchen cuts straight to the faucet. The arrangement changes as night falls and the rooms light up. |
 
 ![Stage 19 of the tour with the living room illuminated at night, TV on and player controls visible](screenshots/astra-night.en.jpg)
 

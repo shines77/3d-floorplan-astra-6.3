@@ -1,3 +1,4 @@
+import {WalkSpace} from './navigation.mjs'
 import * as T from "three"
 import {Reflector} from 'three/addons/objects/Reflector.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -266,10 +267,41 @@ for(let [x,z,w,d,m] of [[1.8,1.65,3.6,3.3,plank],[1.8,7.46,3.6,3.68,plank],[2.94
  box(x,.005,z,w-.004,.01,d-.004,m)
 }
 floor(9.6,-.91,4.22,1.818,slate);floor(7.01,10.2,6.83,1.798,slate)
-const H=2.83,barriers=[]
+const H=2.83,space=new WalkSpace()
+const block=(...dimensions)=>space.add(...dimensions)
+// Door leaves stay independent of the batched static meshes.
+function bindLeaf(item,object,w,d){
+ const solid=block(0,0,w,d)
+ function sync(){
+ object.updateWorldMatrix(true,false)
+ const m=object.matrixWorld.elements
+ solid.x=m[12];solid.z=m[14];solid.c=m[0];solid.s=m[8]
+ }
+ sync()
+ ;(item.leaves??=[]).push({solid,sync})
+}
+function animateTo(it,v){
+ it.anim(v*v*(3-2*v))
+ it.leaves?.forEach(l=>l.sync())
+}
+function moveLeaf(it,next){
+ // Test the swept arc as well as the end pose before accepting any movement.
+ const start=it.v,n=it.leaves?Math.max(1,Math.ceil(Math.abs(next-start)*32)):1
+ for(let i=1;i<=n;i++){
+ const v=start+(next-start)*i/n
+ animateTo(it,v)
+ if(mode==='walk'&&it.leaves?.some(l=>space.intersects(l.solid,pose.x,pose.z))){
+ animateTo(it,it.v)
+ if(!it.blocked)toast('请让开门扇，离开后会继续开合')
+ it.blocked=true;return
+ }
+ it.v=v;it.blocked=false
+ }
+ it.v=next
+}
 function partition(x1,z1,x2,z2,h=.95,t=.135){
  const l=Math.hypot(x2-x1,z2-z1)+.012,a=z1===z2?0:pi/2,x=(x1+x2)/2,z=(z1+z2)/2
- barriers.push([Math.min(x1,x2)-.1,Math.min(z1,z2)-.1,Math.max(x1,x2)+.1,Math.max(z1,z2)+.1])
+ block(x,z,l,t+.018,a)
  shadow(x,z,l,t+.04,a)
  // No coincident end caps at door openings or wall returns.
  const plinth=.092
@@ -293,6 +325,7 @@ for(let [l,r] of [[-.08,.66],[2.77,4.36],[6.76,7.76],[9.73,11.66],[13.74,14.48]]
 vt(7.5,-1.86,0,1.03);vt(11.7,-1.86,0,1.03)
 hz(-1.8,7.5,8.2,1.22);hz(-1.8,10.92,11.7,1.22)
 function windowAt(x,z,w,b=.72,a=0,n=3,bal=false){
+ block(x,z,w,bal?.065:.143,a)
  let g=group(x,0,z,a,base),u=group(x,0,z,a,high)
  if(b)box(0,b/2,0,w,b,.143,wall,0,g)
  let top=bal?1.04:2.45,mid=Math.max(b+.25,1.02)
@@ -305,36 +338,91 @@ function windowAt(x,z,w,b=.72,a=0,n=3,bal=false){
  if(!bal)box(0,(H+top)/2,0,w,H-top,.135,wall,0,u)
 }
 windowAt(1.79,0,1.7);windowAt(10.165,0,1.35,1.02,0,2);windowAt(13.195,0,1.03,1.05,0,2);windowAt(0,4.185,.77,1,pi/2,2);windowAt(9.56,-1.8,2.72,.34)
-windowAt(5.56,9.3,2.4,0);windowAt(8.745,9.3,1.97,0)
+
 windowAt(7.01,11.05,6.83,.13,0,7,true)
 for(let x of [3.64,10.38])windowAt(x,10.18,1.74,.13,pi/2,2,true)
 for(let x of [1.715,12.7]){
  floor(x,9.635,2.11,.668,plank)
+ block(x,9.62,2.1,.65)
  box(x,.175,9.62,2.1,.35,.65,ash)
  box(x,.385,9.62,2.1,.083,.64,sand,.03)
  for(let i of [-1,1])vt(x+i*1.06,9.29,9.97,.61)
  windowAt(x,9.96,2.12,.45)
  box(x-.62,.54,9.64,.53,.18,.45,sage,.08).rotation.z=-.32
 }
-function doorway(x,z,w,a=0,main=false){
- let p=group(x,0,z,a,high)
- box(0,2.54,0,w,.58,.14,wall,0,p)
- for(let i of [-1,1])box(i*(w/2-.02),1.13,0,.052,2.26,.164,walnut,0,p)
- box(0,2.24,0,w,.065,.17,walnut,0,p)
- box(x,.019,z,w,.014,.145,walnut).rotation.y=a
- if(main){
- box(0,1.11,0,w-.06,2.21,.078,espresso,.01,p)
- for(let k=-4;k<5;k++)box(k*.093,1.12,.041,.009,2.16,.009,walnut,0,p)
- box(.32,1.1,.08,.051,.32,.05,brass,.012,p)
- }else if(w<1.1){
- let q=group(w/2,0,0,0,p)
- box(-w/2,1.11,0,w-.055,2.2,.046,ash,.01,q);box(.19-w,1.08,.052,.17,.03,.06,brass,.012,q)
- q.rotation.y=1.48
+const passages=[]
+function jamb(x,z,w,a,head){
+ const frame=group(x,0,z,a,high)
+ box(0,(H+head)/2,0,w,H-head,.155,wall,0,frame)
+ for(const s of [-1,1]){
+ const dx=s*(w/2-.021)
+ box(dx,head/2,0,.049,head,.166,walnut,.005,frame)
+ block(x+dx*cos(a),z-dx*sin(a),.05,.166,a)
  }
+ box(0,head,0,w,.063,.17,walnut,.004,frame)
+ box(x,.018,z,w,.014,.141,walnut).rotation.y=a
 }
-doorway(4.85,0,1.08,0,true);doorway(8.155,0,.87);doorway(2.915,3.34,.95,pi);doorway(2.92,4.83,.92);doorway(10.44,4.145,.95,pi/2);doorway(13.135,3.35,.83,pi);doorway(2.28,4.32,.8,-pi/2)
-box(8.82,2.59,1.68,.14,.49,1.64,wall,0,high)
-for(let z of [.86,2.5])box(8.82,1.18,z,.085,2.36,.051,black,0,high)
+function doorway(name,x,z,width,a=0,direction=-1,main=false){
+ jamb(x,z,width,a,2.25)
+ const p=group(x,0,z,a),w=width-.101
+ const hinge=group(w/2,0,0,0,p)
+ const slab=box(-w/2,1.122,0,w,2.19,.049,main?espresso:ash,.006,hinge)
+ for(const s of [-1,1]){
+ box(-w+.14,1.072,s*.033,.059,.219,.021,graphite,.009,hinge)
+ box(-w+.14,1.108,s*.055,.027,.027,.059,brass,.005,hinge)
+ box(-w+.201,1.108,s*.087,.152,.022,.022,brass,.006,hinge)
+ box(-.124,1.12,s*.025,.012,2.176,.004,main?brass:walnut,0,hinge)
+ if(main)for(let j=1;j<9;j++)box(-.161-j*.082,1.124,s*.027,.006,2.16,.006,walnut,0,hinge)
+ }
+ for(let h of [.234,1.085,1.983])cyl(0,h,0,.012,.121,brass,hinge)
+ const it=action(name,p,'passage',v=>hinge.rotation.y=direction*pi*.5*v)
+ bindLeaf(it,slab,w,.059)
+ passages.push(it)
+}
+function sliding(name,x,z,w,a,stack=0){
+ const h=2.36,half=(w-.09)/2
+ jamb(x,z,w,a,h+.044)
+ const g=group(x,0,z,a),panes=[]
+ const it=action(name,g,'passage',v=>{
+ for(const {leaf,s} of panes){
+ // The kitchen panels slide into wall pockets. Balcony panels stack on the fixed half.
+ leaf.position.x=stack?s*half/2+(stack-s)*half*.5*v:s*(half*.5+(half-.055)*v)
+ }
+ })
+ it.sliding=true
+ for(let s of [-1,1]){
+ const leaf=group(s*half/2,0,0,0,g)
+ leaf.position.z=stack?s*.033:-.005
+ const panel=box(0,h/2+.028,0,half,h,.019,glass,0,leaf)
+ for(const j of [-1,1]){
+ box(j*(half-.036)/2,h/2+.028,0,.036,h,.049,graphite,0,leaf)
+ box(0,h/2+.028+j*(h-.04)/2,0,half,.04,.05,graphite,0,leaf)
+ if(!stack||stack!==s)box(-s*(half/2-.068),1.086,j*.048,.024,.302,.036,steel,.009,leaf)
+ }
+ box(0,1.065,0,half,.016,.031,graphite,0,leaf)
+ panes.push({leaf,s})
+ bindLeaf(it,panel,half,.05)
+ }
+ passages.push(it)
+ if(!stack){it.on=true;it.v=1;animateTo(it,1)}
+}
+doorway('入户门',4.85,0,1.08,0,-1,true)
+doorway('生活阳台门',8.155,0,.87)
+doorway('书房门',2.915,3.34,.95)
+doorway('次卧门',2.92,4.83,.92,0,1)
+doorway('主卧套房门',10.44,4.145,.95,pi/2,1)
+doorway('主卫门',13.135,3.35,.83)
+doorway('公卫门',2.28,4.32,.8,-pi/2,1)
+sliding('厨房推拉门',8.82,1.68,1.64,-pi/2)
+sliding('景观阳台西门',5.56,9.3,2.4,0,-1)
+sliding('景观阳台东门',8.745,9.3,1.97,0,1)
+// A small exterior landing prevents stepping into empty space through the front door.
+box(4.85,-.055,-.861,2.5,.108,1.724,tile,0,inside)
+box(4.85,H+.058,-.861,2.5,.116,1.724,wall,0,inside)
+for(const [x,z,w,d] of [[3.653,-.86,.105,1.72],[6.046,-.86,.105,1.72],[4.85,-1.68,2.5,.108]]){
+ block(x,z,w,d);box(x,H/2,z,w,H,d,trav,0,inside)
+}
+cyl(4.85,H-.015,-.85,.105,.025,bulb(3),inside)
 const drape=cloth(0xb4a493),sheer=cloth(0xfffff6)
 drape.side=sheer.side=T.DoubleSide
 sheer.transparent=true;sheer.opacity=.43;sheer.depthWrite=false
@@ -380,7 +468,7 @@ function plant(x,y,z,h=.8,p=base,color=porcelain){
  g.computeVertexNormals();return g})
  let b=mesh(leaf,pick(leafM),r,l,0,q);b.rotation.order='ZXY';b.rotation.z=-.45-rand()*1.03;b.rotation.y=-pi/2+rand()-.5
  }
- if(!y)shadow(x,z,h*.47,h*.47)
+ if(!y){shadow(x,z,h*.47,h*.47);if(p===base)block(x,z,h*.38,h*.38)}
 }
 function lathe(profile,m,p,x,y,z,n=32){
  const key='lathe:'+n+profile.join(';')
@@ -432,6 +520,7 @@ function rug(x,z,w,d,m,rot=0){
 }
 function chair(x,z,a=0,m=sand,scale=1,lounge=false){
  let p=group(x,0,z,a,base);p.scale.setScalar(scale);shadow(x,z,.51*scale,.49*scale,a)
+ block(x,z,(lounge?.55:.49)*scale,.515*scale,a)
  feet(p,.184,.162,.4,walnut,.024)
  for(let i of [-1,1]){
  leg(p,i*.191,.268,-.176,i*.191,.268,.176,.012,walnut)
@@ -460,10 +549,7 @@ function lamp(x,y,z,i,p=base){
 }
 function closet(x,z,w,a=0,h=2.48,depth=.54){
  shadow(x,z,w,depth,a)
- if(h>1.39){
- let dx=(Math.abs(cos(a))*w+Math.abs(sin(a))*depth)/2,dz=(Math.abs(sin(a))*w+Math.abs(cos(a))*depth)/2
- barriers.push([x-dx,z-dz,x+dx,z+dz])
- }
+ block(x,z,w,depth+.035,a)
  const n=Math.round(w/.46)
  for(let [par,y,hh] of [[base,0,Math.min(1.04,h)],[high,1.04,h-1.04]]){
  if(hh<=0)continue
@@ -518,7 +604,7 @@ function reflector(x,y,z,a,geometry,isTV=false){
 camera.layers.enable(1)
 function television(x,z,a,w){
  let p=group(x,0,z,a,base)
- shadow(x,z,w,.34,a)
+ shadow(x,z,w,.34,a);block(x,z,w,.415,a)
  box(0,.254,0,w,.36,.373,walnut,.029,p)
  for(let i of [-1,0,1])box(i*w/3,.26,.191,w/3-.016,.29,.03,ash,.007,p)
  box(0,1.095,-.112,w*.889,w*.493,.061,black,.024,p)
@@ -592,7 +678,7 @@ function bedding(p,w,accent){
 }
 function bed(x,z,angle,width,i,accent){
  let p=group(x,.015,z,angle,base),s=width/2
- shadow(x,z,width+.09,2.16,angle)
+ shadow(x,z,width+.09,2.16,angle);block(x,z,width+.151,2.21,angle)
  rug(x+sin(angle)*.49,z+cos(angle)*.49,width+.88,1.84,i===4?sage:sand,angle)
  box(0,.108,0,width-.18,.131,1.845,espresso,.016,p)
  box(0,.235,0,width+.096,.222,2.065,walnut,.028,p)
@@ -612,6 +698,7 @@ function bed(x,z,angle,width,i,accent){
  for(let k of [-1,1]){
  if(i===6&&k===-1)continue
  let xx=k*(s+.314)
+ block(x+xx*cos(angle)-.742*sin(angle),z-xx*sin(angle)-.742*cos(angle),.49,.49,angle)
  box(xx,.268,-.742,.483,.482,.475,walnut,.024,p)
  for(let j of [0,1]){
  box(xx,.17+j*.181,-.494,.45,.172,.024,oak,.006,p)
@@ -731,7 +818,7 @@ for(let s of [-1,1])chair(5.346+s*.693,10.019,-s*.64,sage,1.18,true)
 cyl(5.346,.242,10.437,.076,.484,brass,base,.173);cyl(5.346,.488,10.437,.32,.044,oak);plant(5.346,.513,10.437,.278)
 for(let [x,z,h] of [[9.839,10.485,1.361],[9.992,9.718,.73],[9.185,10.639,.849],[8.766,10.611,.462],[3.97,10.61,.83]])plant(x,0,z,h,base,trav)
 function toilet(x,z,a){
- let p=group(x,.018,z,a,base);shadow(x,z,.411,.66,a)
+ let p=group(x,.018,z,a,base);shadow(x,z,.411,.66,a);block(x,z,.422,.722,a)
  box(0,.456,-.234,.425,.829,.165,porcelain,.062,p)
  box(0,.209,.042,.353,.411,.496,porcelain,.131,p)
  ball(0,.419,.065,.204,.096,.294,porcelain,p)
@@ -739,7 +826,7 @@ function toilet(x,z,a){
  cyl(0,.874,-.237,.039,.01,steel,p)
 }
 function vanity(x,z,a,w,n){
- let p=group(x,0,z,a,base);shadow(x,z,w,.541,a)
+ let p=group(x,0,z,a,base);shadow(x,z,w,.541,a);block(x,z,w,.553,a)
  box(0,.465,0,w,.621,.511,walnut,.018,p)
  for(let j=0;j<n*2;j++){
  let sx=(j-(n*2-1)*.5)*w/(n*2)
@@ -770,6 +857,7 @@ function vanity(x,z,a,w,n){
 }
 function shower(x,z,a){
  let p=group(x,0,z,a,base)
+ block(x,z,.957,1.11,a)
  box(0,.045,0,.949,.077,1.11,stone,.016,p)
  box(.47,.98,0,.019,1.88,1.1,glass,0,p)
  box(.205,.98,.536,.55,1.88,.015,glass,0,p)
@@ -825,7 +913,7 @@ function cupboard(x,z,a,w,n,upper=false,sink=false,signs=[]){
  }
  }
  let p=group(x,y,z,a,scene),hinge=group(xx-s*ww/2,0,d/2+.022,0,p)
- box(s*ww/2,h/2,0,ww,h-.014,.039,upper?ash:fronts,.007,hinge)
+ const leaf=box(s*ww/2,h/2,0,ww,h-.014,.039,upper?ash:fronts,.007,hinge)
  let pull=upper?.128:h-.143
  cyl(s*(ww-.057),pull,.058,.009,.191,brass,hinge)
  for(let k of [-1,1]){
@@ -834,6 +922,7 @@ function cupboard(x,z,a,w,n,upper=false,sink=false,signs=[]){
  }
  const id=cabinets.filter(c=>c.upper===upper).length+1
  let it=action((upper?'吊柜 ':'地柜 ')+String(id).padStart(2,'0'),p,'door',v=>hinge.rotation.y=-s*1.49*v)
+ bindLeaf(it,leaf,ww,.048)
  it.upper=upper;cabinets.push(it)
  }
  if(upper)box(0,-.031,.105,w-.026,.026,.044,bulb(2),.006,g)
@@ -965,7 +1054,7 @@ for(let i=-2;i<=2;i++){
  cyl(x,1.799,.115,.044,.003,steel,fridgeBody)
 }
 let fridgeDoor=group(.424,0,.349,0,fridgeBody)
-box(-.426,1,0,.849,1.995,.088,cold,.034,fridgeDoor)
+const coldLeaf=box(-.426,1,0,.849,1.995,.088,cold,.034,fridgeDoor)
 box(-.782,1.165,.08,.032,.736,.047,graphite,.014,fridgeDoor)
 box(-.426,.55,.044,.821,.015,.008,black,0,fridgeDoor)
 box(-.593,1.54,.044,.115,.225,.009,black,.004,fridgeDoor)
@@ -974,6 +1063,7 @@ for(let y of [.331,.76,1.366])box(-.412,y,-.092,.681,.123,.111,enamel,.019,fridg
 const coolLight=new T.PointLight(0xe0f6ff,0,1.47)
 coolLight.position.set(0,1.78,.134);fridgeBody.add(coolLight)
 const fridge=action('冰箱门',fridgeBody,'fridge',v=>{fridgeDoor.rotation.y=1.712*v;coolLight.intensity=v*.587})
+bindLeaf(fridge,coldLeaf,.849,.126)
 const devices=[faucet,...burners,fridge]
 for(let root of [base,high,inside,cut,kTop])merge(root)
 const ground=new T.Mesh(new T.PlaneGeometry(160,160),new T.ShadowMaterial({opacity:.117}))
@@ -1065,7 +1155,7 @@ function toast(text){
 
 // View and input
 const compact=matchMedia('(max-width:820px),(max-height:570px)')
-let night=false,kitchen=false,mode='home',room=0,angle=0,collapsed=compact.matches,dirty=true
+let doorTab=false,night=false,kitchen=false,mode='home',room=0,angle=0,collapsed=compact.matches,dirty=true
 const exterior=[photo('day'),photo('night')]
 // Use the skyline band on both facades.
 const skyline=new T.Mesh(new T.CylinderGeometry(45,45,104,128,1,true),new T.ShaderMaterial({
@@ -1126,6 +1216,7 @@ function displayMode(){
  const walk=mode==='walk'
  $('tip').hidden=true
  high.visible=inside.visible=skyline.visible=walk;cut.visible=!walk
+ for(let it of passages)it.o.scale.y=walk?1:it.sliding?.424:.324
  configureLight()
  kTop.visible=walk||kitchen&&mode!=='plan'
  for(let c of cabinets)if(c.upper)c.o.visible=kTop.visible
@@ -1160,6 +1251,9 @@ function enter(i,side=0){
  [10.036,.988,9.74,2.912,1.392,.174,60]][side]
  }
  if([7,8,9,10,11].includes(i))fov=57
+ const safe=space.spawn(x,z,(X,Z)=>Math.abs(X-r.x)<r.w/2&&Math.abs(Z-r.z)<r.d/2)
+ if(!safe){toast('当前位置没有足够空间');return}
+ x=safe.x;z=safe.z
  const yaw=Math.atan2(tx-x,z-tz)
  setPose({x,y,z,yaw,pitch,fov,r:0},true);mode='walk'
  if(compact.matches&&!collapsed)collapse(true)
@@ -1171,13 +1265,18 @@ function collapse(v){
  if(mode!=='walk'&&goal.r>14)overview(mode)
 }
 function toggle(it,value=!it.on,quiet=false){
- it.on=value;dirty=true
+ it.on=value;it.blocked=false;dirty=true
  if(!quiet){fx(it);panel();toast(it.label+(it.on?' · 已开启':' · 已关闭'))}
 }
 const sw=(it,i)=>'<button role="switch" aria-label="'+(it.name||it.label)+'" aria-checked="'+it.on+'" data-toggle="'+i+'" class="switch '+(it.on?'on':'')+'"></button>'
 function panel(){
  let c=$('content'),sy=c.scrollTop
- $('lights').classList.toggle('active',!kitchen);$('kitchen').classList.toggle('active',kitchen)
+ $('lights').classList.toggle('active',!kitchen&&!doorTab);$('kitchen').classList.toggle('active',kitchen&&!doorTab)
+ $('passages').classList.toggle('active',doorTab)
+ if(doorTab){
+ c.innerHTML='<div class="sub"><span>可点击门扇或下方开关</span></div>'+passages.map((d,i)=>'<div class="row"><button class="rname" data-passage="'+i+'">'+icon('entry')+d.label+'</button>'+sw(d,i)+'</div>').join('')
+ c.scrollTop=sy;return
+ }
  if(!kitchen){
  let n=rooms.filter(r=>r.on).length
  c.innerHTML='<div class="sub"><span>已开启 &nbsp;<b>'+n+'</b> / 12</span><div><button data-all="1">全开</button><button data-all="0">全关</button></div></div>'+rooms.map((r,i)=>'<div class="row"><button class="rname '+(mode==='walk'&&room===i?'selected':'')+'" title="进入'+r.name+'" data-room="'+i+'">'+icon(r.icon)+r.name+icon('arr')+'</button>'+sw(r,i)+'</div>').join('')
@@ -1193,6 +1292,7 @@ function panel(){
 $('content').onclick=e=>{
  let b=e.target.closest('button');if(!b)return
  let d=b.dataset
+ if(doorTab){toggle(passages[+(d.passage??d.toggle)]);return}
  if('room' in d){kitchen=+d.room===2;enter(+d.room);return}
  if('view' in d){enter(2,+d.view);return}
  if('device' in d){let i=+d.device;enter(2,[1,2,2,3][i]);toggle(devices[i]);return}
@@ -1216,11 +1316,12 @@ $('content').onclick=e=>{
  }
  panel();dirty=true
 }
-$('kitchen').onclick=()=>{kitchen=true;enter(2)}
-$('lights').onclick=()=>{kitchen=false;displayMode();panel()}
+$('passages').onclick=()=>{doorTab=true;panel()}
+$('kitchen').onclick=()=>{doorTab=false;kitchen=true;enter(2)}
+$('lights').onclick=()=>{doorTab=false;kitchen=false;displayMode();panel()}
 $('hide').onclick=()=>collapse(true);$('expand').onclick=()=>collapse(false)
-$('home').onclick=()=>{kitchen=false;overview()}
-$('plan').onclick=()=>{kitchen=false;overview('plan')}
+$('home').onclick=()=>{doorTab=false;kitchen=false;overview()}
+$('plan').onclick=()=>{doorTab=false;kitchen=false;overview('plan')}
 $('walk').onclick=()=>{
  if(mode!=='walk')enter(kitchen?2:0)
  captureMouse()
@@ -1278,10 +1379,18 @@ view.oncontextmenu=e=>e.preventDefault()
 function hit(x,y){
  ray.setFromCamera(new T.Vector2(x/W*2-1,1-y/Ht*2),camera)
  const hits=ray.intersectObjects(targets.filter(q=>q.visible),true)
- if(!hits.length||mode==='walk'&&hits[0].distance>3.55)return
+ if(!hits.length)return
  let o=hits[0].object;while(o&&!o.userData.action)o=o.parent
  if(!o)return
- if(mode==='walk'&&room!==2&&ray.intersectObject(base,true).some(v=>v.distance+.04<hits[0].distance&&!v.object.material.transparent))return
+ if(mode==='walk'){
+ // A closed door or a wall must hide the switch or handle behind it.
+ const dist=hits[0].distance
+ if(dist>(o.userData.action.kind==='passage'?5.2:3.55))return
+ ray.far=dist-.018
+ const occluded=ray.intersectObjects([base,high,kTop,inside],true).some(v=>!v.object.material.transparent)
+ ray.far=Infinity
+ if(occluded)return
+ }
  return o.userData.action
 }
 const plane=new T.Plane(new V(0,1,0),0)
@@ -1329,7 +1438,7 @@ view.onpointerup=e=>{
  if(drag&&drag.dist<5&&!drag.pan){
  let it=hit(e.clientX,e.clientY)
  if(it)toggle(it)
- else if(mode!=='walk'){let i=locate(e.clientX,e.clientY);if(i>=0){kitchen=i===2;enter(i);if(e.pointerType==='mouse')captureMouse()}}
+ else if(mode!=='walk'){let i=locate(e.clientX,e.clientY);if(i>=0){doorTab=false;kitchen=i===2;enter(i);if(e.pointerType==='mouse')captureMouse()}}
  else if(e.pointerType==='touch')step(.32,0)
  else if(e.pointerType==='mouse')captureMouse()
  }
@@ -1349,12 +1458,23 @@ window.onkeydown=e=>{
 window.onkeyup=e=>keys[e.code]=false
 window.onblur=clearInput
 document.addEventListener('visibilitychange',clearInput)
-barriers.push([8.92,2.562,9.837,3.27],[10.936,.1,11.61,3.26],[8.948,.1,10.95,.712],[9.84,2.615,10.941,3.24],[3.684,5.56,3.908,8.412],[9.921,4.98,10.39,8.93])
+// Fixed furniture not created by the reusable furniture builders.
+for(const bounds of [
+ [.428,2.58,.688,1.243],[3.94,2.59,.46,1.11],
+ [6.917,7.046,1.05,2.66],[7.745,7.041,.414,2],[5.666,7.001,.81,1.446],
+ [6.998,5.448,.55,.55],[6.998,8.644,.55,.55],[7.36,2.018,1.012,1.989],
+ [5.346,10.437,.64,.64],[11.169,-1.26,.798,.88],[11.289,-.383,.66,.651],
+ [13.227,.571,2.01,.88],[9.385,2.914,.86,.79],[11.291,1.695,.738,3.15],
+ [9.952,.411,2.12,.704],[10.401,2.93,1.124,.704]
+])block(...bounds)
 function step(f,s){
- let a=goal.yaw,x=goal.x+sin(a)*f+cos(a)*s,z=goal.z-cos(a)*f+sin(a)*s
- function ok(x,z){return (x>.13&&x<14.27&&z>.13&&z<9.22||x>3.75&&x<10.22&&z>=9.22&&z<10.89||x>7.63&&x<11.55&&z> -1.65&&z<=.13)&&!barriers.some(([l,t,r,b])=>x>l-.059&&x<r+.059&&z>t-.059&&z<b+.059)}
- if(ok(x,goal.z))goal.x=x;if(ok(goal.x,z))goal.z=z
- smooth=dirty=true
+ const a=goal.yaw,n=Math.hypot(f,s)
+ if(!n)return
+ const {x,z,distance}=space.move(pose.x,pose.z,sin(a)*f+cos(a)*s,-cos(a)*f+sin(a)*s)
+ if(distance<1e-7)return
+ // Never interpolate a straight chord through a corner after a validated move.
+ pose.x=goal.x=x;pose.z=goal.z=z
+ dirty=true
 }
 // Depth-aware contact shadows, computed on the rendered geometry
 const postCamera=new T.OrthographicCamera(-1,1,1,-1,0,1),postScene=new T.Scene()
@@ -1420,7 +1540,7 @@ function frame(t){
  let dt=Math.max(0,Math.min(.09,(t-last)/1000));last=t
  if(mode==='walk'&&$('overlay').hidden){
  let f=+(keys.KeyW||keys.ArrowUp||0)-(keys.KeyS||keys.ArrowDown||0),s=+(keys.KeyD||keys.ArrowRight||0)-(keys.KeyA||keys.ArrowLeft||0)
- if(f||s)step(f*dt*1.84,s*dt*1.84)
+ if(f||s){const stride=1.59*dt/Math.hypot(f,s);step(f*stride,s*stride)}
  }
  if(smooth){
  smooth=false;dirty=true
@@ -1428,9 +1548,11 @@ function frame(t){
  }
  for(let it of moving){
  if(it.v===+it.on)continue
- it.v=clamp(it.v+(it.on?1:-1)*dt*(it.kind==='door'||it.kind==='fridge'?2.09:5.88),0,1)
- it.anim(it.v*it.v*(3-2*it.v))
- if(it.kind==='door'||it.kind==='fridge')renderer.shadowMap.needsUpdate=true
+ const oldV=it.v
+ const rate=it.leaves?(it.kind==='passage'?1.53:2.09):5.88
+ moveLeaf(it,clamp(it.v+(it.on?1:-1)*dt*rate,0,1))
+ if(oldV===it.v)continue
+ if(it.leaves)renderer.shadowMap.needsUpdate=true
  dirty=true
  }
  if(water.visible){
@@ -1440,10 +1562,11 @@ function frame(t){
  for(let b of burners)if(b.fire.visible){b.fire.scale.y=.961+.162*sin(t*.033)+.046*sin(t*.071);dirty=true}
  if(!dirty)return
  dirty=false
- let {x,y,z,pitch,yaw,r,fov}=pose,a=mode==='walk'?pi-yaw:yaw
+ let {x,y,z,pitch,yaw,r,fov}=pose
  camera.position.set(x+r*sin(yaw)*cos(pitch),y+r*sin(pitch),z+r*cos(yaw)*cos(pitch))
  camera.rotation.set(-pitch,mode==='walk'?-yaw:yaw,0,'YXZ')
- camera.near=mode==="walk"?.055:Math.max(.16,r-14);camera.far=mode==="walk"?80:r+30;if(mode==='walk'){
+ camera.near=mode==="walk"?.055:Math.max(.16,r-14);camera.far=mode==="walk"?80:r+30
+ if(mode==='walk'){
  // In panel mode use the visible viewport as the centre of projection.
  camera.fov=walkFov(fov)
  camera.setViewOffset(vw,Ht,0,0,W,Ht)

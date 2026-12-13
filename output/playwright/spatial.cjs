@@ -246,6 +246,7 @@ const code=esbuild.buildSync({
           const kind=item.kind==='door'?'cabinet':'room'
           const swing=kind+'-swing'
           const expected=target===0?[swing,kind+'-close']:start.v===0?[kind+'-open']:[swing]
+          if(kind==='room'&&target===1)expected.push('room-stop')
           check(clips.length===expected.length&&clips.every((key,i)=>key.startsWith(expected[i])),
             item.label+' unexpected recordings '+clips)
         }
@@ -265,7 +266,7 @@ const code=esbuild.buildSync({
         moveLeaf(serviceDoor,v)
         audio.latch(serviceDoor)
       }
-      check(clips.join(',')==='room-open-alt,room-swing,room-swing,room-swing,room-close-alt',
+      check(clips.join(',')==='room-open-alt,room-swing,room-stop,room-swing,room-swing,room-close-alt',
         'False latch at an intermediate stop: '+clips)
       audio.stopDoors()
       enter(3)
@@ -280,23 +281,26 @@ const code=esbuild.buildSync({
       click('#demo')
       let checks=0
       function cue(item,time,length,target){
-        events.length=0
+        events.length=clips.length=0
         present(time-.03,true)
         check(!events.length&&!audio.playingDoors.size,'Unexpected sound while seeking')
         present(time+.03)
         present(time+length+.03)
+        if(item.kind==='passage'&&!item.sliding){
+          check(clips.join(',')==='room-open-alt,room-stop',item.label+' wrong opening or stop: '+clips)
+        }
         const hits=events.filter(e=>e.item===item)
         check(hits.length===2&&!hits[0].stop&&hits[1].stop&&hits[1].v===target,item.label+' missing demo cue at '+time)
         checks++
       }
       for(const s of sequence){
-        for(const [id,on,length] of s.doors||[])if(id===7)cue(kitchen,s.start+on,length,1)
+        for(const [id,on,length] of s.doors||[])if(on>=0)cue(passages[id],s.start+on,length,1)
         for(const [id,on,off] of s.actions||[])if(id>=3){
           cue(sequenceItems[id],s.start+on,.73,1)
           cue(sequenceItems[id],s.start+off,.73,0)
         }
       }
-      check(checks>=9,'Missing kitchen scenes')
+      check(checks>=17,'Missing door or kitchen cues')
       click('#exitDemo')
       check(!audio.playingDoors.size,'Leftover sounds after exit')
       return {levelsDB,checks,programs,pickMs,reachable:rooms.length,obstacles:space.solids.length,ratio,left,right,levels,cutoffs,tails}

@@ -1,13 +1,17 @@
-// Trimmed CC0 recordings. Choose a different take for neighbouring doors.
+// All room doors share the bedroom handle recording. Cabinet and closing
+// sounds retain their alternate takes.
 // Keep the original pitch regardless of how quickly the player moves a leaf.
 export const hingeRate=24000
 export function hingeKey(cabinet,action,take){
+ if(!cabinet&&action==='open')return 'room-open-alt'
+ if(action==='stop')return 'room-stop'
  return (cabinet?'cabinet-':'room-')+action+(action!=='swing'&&take%2?'-alt':'')
 }
 export function hingePCM(bank,key){
- // The smaller cabinet hinges have much less travel and panel mass.
- const gain=key==='cabinet-swing'?.38:key.startsWith('cabinet-')?.75:1
- const pcm=atob(bank[key.endsWith('-swing')?'swing':key]),out=new Float32Array(pcm.length/2)
+ // The wall stop is a softer wood impact, without the closing latch.
+ const source=key==='room-stop'?'cabinet-close':key.endsWith('-swing')?'swing':key
+ const gain=key==='room-stop'?.48:key==='cabinet-swing'?.38:key.startsWith('cabinet-')?.75:1
+ const pcm=atob(bank[source]),out=new Float32Array(pcm.length/2)
  for(let i=0;i<out.length;i++){
    const word=pcm.charCodeAt(i*2)|(pcm.charCodeAt(i*2+1)<<8)
    out[i]=gain*(word<<16>>16)/32768

@@ -2053,7 +2053,7 @@ function present(time,seeking=false){
    animateTo(it,v)
    // Only a moving door makes sound. Cuts can snap a door straight to 0 or 1.
    if(!seeking&&previous===0&&v>0&&v<1)sound?.effect(it,s.stage.doors?.find(([id])=>id===i)?.[2])
-   if(!seeking&&it.sliding&&previous>0&&v===1)sound?.latch(it)
+   if(!seeking&&previous>0&&v===1)sound?.latch(it)
    renderer.shadowMap.needsUpdate=true
  })
  sequenceItems.forEach((it,i)=>{

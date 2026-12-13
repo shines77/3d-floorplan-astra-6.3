@@ -32,7 +32,8 @@ for(const {time,id,on,door,length} of tap){
  if(id===-2||id>=4){
    const cabinet=id>=4,take=cabinet?id-4:door
    hinge(time,pan,cabinet,take,on?'open':'swing')
-   if(!on)hinge(time+cabinetTravel,pan,cabinet,take,'close')
+   if(!cabinet)hinge(time+length,pan,false,take,'stop')
+   else if(!on)hinge(time+cabinetTravel,pan,true,take,'close')
    continue
  }
  if(id===0&&on){

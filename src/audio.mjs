@@ -178,9 +178,9 @@ export class ApartmentAudio {
   }
 
   hinge(it,stop,fromClosed){
-    // Only the frame catches the latch. Intermediate stops have no impact.
-    if(stop&&it.on)return
-    const action=stop?'close':it.on&&fromClosed?'open':'swing'
+    // v=1 is the furthest reachable angle for this leaf (90 or 180 degrees).
+    if(stop&&it.on&&(it.kind!=='passage'||!it.opening||it.v!==1||it.blocked))return
+    const action=stop?(it.on?'stop':'close'):it.on&&fromClosed?'open':'swing'
     const key=hingeKey(it.kind==='door',action,it.take)
     this.playDoor(it,key,hingeRate,()=>hingePCM(__HINGES__,key))
   }

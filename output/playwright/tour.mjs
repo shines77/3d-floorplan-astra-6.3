@@ -18,11 +18,15 @@ for(let k=1;k<middle*fps;k++){
  assert(Math.abs(a.yaw+b.yaw)<1e-9&&Math.abs(a.pitch-b.pitch)<1e-9&&Math.abs(a.r-b.r)<1e-9)
 }
 for(const [k,value] of Object.entries(sample(middle).pose))assert(Math.abs(value-sample(finish.start).pose[k])<1e-9,k)
-for(const s of sequence.filter(s=>s.continuous)){
- const a=sample(s.start-.001),b=sample(s.start)
- for(const k of Object.keys(a.pose))assert(Math.abs(a.pose[k]-b.pose[k])<.0001,s.name+' '+k)
- for(let i=0;i<10;i++)assert.equal(a.openings.get(i)||0,b.openings.get(i)||0)
+const shots=sequence.filter(s=>!s.wide)
+assert.equal(shots.filter(s=>s.drift).length,2)
+for(const s of shots){
+ const a=sample(s.start).pose,b=sample(s.start+s.seconds-.001).pose
+ assert(Math.hypot(a.x-b.x,a.z-b.z)<.3,s.name)
+ assert.equal(a.pitch,b.pitch)
+ assert(Math.abs(a.yaw-b.yaw)/s.seconds<7*Math.PI/180,s.name)
 }
+assert(plan.seconds-3.88>=2&&plan.seconds-3.88<=3)
 assert.equal(finish.start-sun.start,5)
 assert.equal(sample(orbit.start).lights.length,0)
 assert.equal(sample(sun.start-3.01).lights.length,11)
@@ -46,17 +50,75 @@ try{
  const click=selector=>p.locator(selector).click()
  const seek=t=>p.locator('#seek').evaluate((el,t)=>{el.value=t;el.dispatchEvent(new Event('input'))},t)
  const now=()=>p.locator('#seek').evaluate(el=>+el.value)
+ await p.addInitScript(()=>{
+   const start=AudioBufferSourceNode.prototype.start
+   window.tracks=[]
+   AudioBufferSourceNode.prototype.start=function(at,offset,...rest){
+     if(this.buffer?.duration>90){
+       const track={at,offset,ended:false,ctx:this.context}
+       window.tracks.push(track)
+       this.addEventListener('ended',()=>track.ended=true)
+     }
+     return start.call(this,at,offset,...rest)
+   }
+ })
  await p.goto(pathToFileURL(resolve('index.html')).href)
  await p.waitForSelector('#loading',{state:'hidden'})
+ const read=selector=>p.locator(selector).boundingBox()
+ const toggleFPS=async()=>{
+   await p.keyboard.press('Control+f')
+   assert(await p.locator('#fps').isHidden())
+   await p.keyboard.press('Control+f')
+   assert(await p.locator('#fps').isVisible())
+ }
+ for(const mode of ['home','plan']){
+   await click('#'+mode)
+   const box=await read('#fps')
+   assert(box.x<80&&box.y>460&&box.y<(await read('#compass')).y)
+ }
+ await toggleFPS()
+ await click('#graphics')
+ assert.equal(await p.inputValue('#rate'),'60')
+ for(const i of [0,1,3,2]){
+   await p.locator('[data-tier]').nth(i).click()
+   assert.equal(await p.locator('[data-tier]').nth(i).getAttribute('aria-pressed'),'true')
+ }
+ await p.selectOption('#rate','30')
+ await click('#closeSettings')
+ await click('#walk')
+ await p.waitForFunction(()=>!!document.pointerLockElement)
+ for(const locked of [true,false]){
+   if(!locked)await p.keyboard.press('Escape')
+   const box=await read('#fps')
+   assert(Math.abs(box.x+box.width/2-683)<2&&box.y<70)
+   await toggleFPS()
+ }
  await click('#night');await click('#kitchen');await click('[data-toggle="0"]')
  await click('#demo');await p.waitForTimeout(500)
  assert(await now()>0)
+ assert.equal(await p.evaluate(()=>tracks[0].offset),0)
+ const screen=await read('#fps')
+ assert(screen.x>1100&&screen.y<75)
+ await click('#mixToggle')
+ for(const id of ['music','fx']){
+   await click('#'+id+'Switch')
+   assert.equal(await p.getAttribute('#'+id+'Switch','aria-pressed'),'false')
+   await click('#'+id+'Switch')
+   await p.locator('#'+id+'Level').evaluate(el=>{el.value=42;el.dispatchEvent(new Event('input'))})
+   assert.equal(await p.textContent('#'+id+'Value'),'42%')
+ }
+ await click('#mixToggle')
  await click('#pauseDemo')
  const frozen=await now()
  await p.waitForTimeout(360)
  assert.equal(await now(),frozen)
  const waitFull=active=>p.waitForFunction(want=>!!document.fullscreenElement===want,active,{timeout:5000})
+ assert(await p.evaluate(()=>tracks.at(-1).ended))
  await click('#tourFull');await waitFull(true)
+ await toggleFPS()
+ await click('#tourGraphics')
+ await p.selectOption('#rate','60')
+ await click('#closeSettings')
  await click('#tourFull');await waitFull(false)
  assert(await p.locator('#player').isVisible())
  assert.equal(await now(),frozen)
@@ -74,8 +136,15 @@ try{
  await p.screenshot({path:'output/playwright/demo.jpg',quality:93})
  await p.keyboard.press('Space');await p.waitForTimeout(430)
  assert(await now()>stove)
+ assert(Math.abs(await p.evaluate(()=>tracks.at(-1).offset)-stove)<.001)
+ await seek(68.5);await p.waitForTimeout(350)
+ assert(await p.evaluate(()=>{
+   const {ctx,at,offset}=tracks.at(-1)
+   return offset===68.5&&Math.abs(ctx.currentTime-at+offset-document.querySelector('#seek').value)<.18
+ }))
  await p.keyboard.press('Escape')
  assert(await p.locator('#player').isHidden())
+ await p.waitForFunction(()=>tracks.at(-1).ended)
  assert(await p.locator('#night.active').count())
  assert.equal(await p.locator('[data-toggle="0"]').getAttribute('aria-checked'),'true')
  await click('#demo');await seek(duration)

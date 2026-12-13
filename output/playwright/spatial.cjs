@@ -6,7 +6,7 @@ const maps=Object.fromEntries(fs.readdirSync('src/maps').map(n=>{
 }))
 const code=esbuild.buildSync({
   stdin:{contents:fs.readFileSync('src/app.js','utf8')+
-    '\nObject.assign(window,{space,rooms,passages,animateTo,sequenceItems,sample,duration,moveLeaf,enter,devices,hit,toggle,instruction,entryDoors,getPose:()=>pose,getSound:()=>sound})',
+    '\nObject.assign(window,{renderer,burners,drawScene,invalidate:()=>dirty=true,space,rooms,passages,animateTo,sequenceItems,sample,duration,moveLeaf,enter,devices,hit,toggle,instruction,entryDoors,getPose:()=>pose,getSound:()=>sound})',
     resolveDir:require('path').resolve('src')},
   bundle:true,define:{__RESIDENCE_MAPS__:JSON.stringify(maps)},write:false
 }).outputFiles[0].text
@@ -49,6 +49,16 @@ const code=esbuild.buildSync({
         for(let j=0;j<80;j++)check(hit(x+Math.sin(j),y+Math.cos(j))?.label===label,'Unstable '+label)
         pickMs[label]=(performance.now()-start)/80
         check(pickMs[label]<8,'Excessive picking time for '+label)
+      }
+      // Igniting either or both burners must not trigger another lighting program variant.
+      enter(2,2)
+      drawScene(performance.now())
+      const programs=renderer.info.programs.length
+      for(const count of [1,2,0]){
+        burners.forEach((b,i)=>animateTo(b,Number(i<count)))
+        invalidate();drawScene(performance.now())
+        check(renderer.info.programs.length===programs,'Shader compilation during ignition')
+        check(burners.filter(b=>b.fire.visible).length===count,'Flame visibility')
       }
       enter(3)
       for(const door of passages){
@@ -157,7 +167,7 @@ const code=esbuild.buildSync({
       check(cutoffs[0]<1100&&cutoffs[2]>12000,'Door filtering '+cutoffs)
       const tails=rooms.map((_,i)=>audio.reverb.impulse(i).duration)
       check(tails[8]>tails[4]*2&&tails[4]>tails[10],'Incorrect room tails')
-      return {pickMs,reachable:rooms.length,obstacles:space.solids.length,ratio,left,right,levels,cutoffs,tails}
+      return {programs,pickMs,reachable:rooms.length,obstacles:space.solids.length,ratio,left,right,levels,cutoffs,tails}
     }))
   }finally{await br.close()}
 })()

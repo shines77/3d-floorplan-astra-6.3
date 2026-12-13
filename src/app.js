@@ -34,7 +34,7 @@ function musicStatus(message,ready=false,values){
  $('loadTrack').textContent=$('mixStatus').textContent=tr(message,values)
  $('mixStatus').hidden=ready
 }
-// The score spans 40 bars. Cache each tempo separately and ignore late worker
+// Cache each arrangement separately and ignore late worker
 // notifications for a cut the viewer has already left.
 const scores=new Map()
 function selectedTour(){return tour?.timeline??tours[$('tourVersion').value]}
@@ -42,12 +42,12 @@ function showScore(track){
  if(track!==scores.get(selectedTour()))return
  if(track.error)musicStatus('演示配乐不可用，可继续浏览')
  else if(track.buffer)musicStatus('演示配乐已就绪',true)
- else musicStatus(track.bar<40?'后台合成配乐 · {bar} / 40 小节':'正在混合立体声与混响',false,{bar:track.bar})
+ else musicStatus(track.bar<track.bars?'后台合成配乐 · {bar} / {bars} 小节':'正在混合立体声与混响',false,{bar:track.bar,bars:track.bars})
 }
 function loadScore(timeline){
  if(!window.AudioContext){musicStatus('浏览器不支持音频，可继续浏览');return}
  if(scores.has(timeline)){showScore(scores.get(timeline));return}
- const track={bar:0}
+ const track={bar:0,bars:timeline.score?.bars??40}
  scores.set(timeline,track)
  showScore(track)
  return prepareMusic(timeline,bar=>{track.bar=bar;showScore(track)}).then(buffer=>{

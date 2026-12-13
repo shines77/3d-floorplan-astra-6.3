@@ -186,17 +186,23 @@ for(let t=0;t<duration;t+=.1){
 assert.equal(maxDoors,2)
 assert.deepEqual([...devices],[0,1,2,3,4,5,17])
 const pan=tours['v3.1']
-assert.equal(pan.duration,147)
+assert.equal(pan.duration,221.9)
 assert.equal(pan.score.beat,147/160)
+assert.equal(pan.score.bars,60)
 assert.deepEqual(pan.sequence.map(s=>s.name),sequence.map(s=>s.name))
 assert(!pan.cues().some(e=>e.id===-2),'Already open doors must not trigger sound')
 assert.deepEqual(pan.cues().filter(e=>e.id>=0).map(e=>[e.id,e.on]),
  tours['v5.1'].cues().filter(e=>e.id>=0).map(e=>[e.id,e.on]))
 for(const shot of pan.sequence.filter(s=>!s.wide)){
- const stop=shot.start+shot.travel,end=pan.sample(stop)
- assert.equal(shot.seconds-shot.travel,.5)
+ const stop=shot.start+shot.travel,end=pan.sample(stop+1e-7)
+ const before=shot.motion(shot.pass-.001),via=shot.motion(shot.pass),after=shot.motion(shot.pass+.001)
+ const direction=Math.sign(via.yaw-before.yaw)
+ assert(Math.abs((end.pose.yaw-via.yaw)*180/Math.PI-15*direction)<1e-8)
+ assert(Math.abs((after.yaw-via.yaw)/(via.yaw-before.yaw)-1)<.005)
+ for(const axis of ['x','y','z','pitch','fov'])assert.equal(end.pose[axis],via[axis])
+ assert(Math.abs(shot.seconds-shot.travel-.8)<1e-8)
  assert.notEqual(pan.sample(stop-.1).pose.yaw,end.pose.yaw)
- for(let i=1;i<fps/2;i++){
+ for(let i=1;i<fps*.8;i++){
    const held=pan.sample(stop+i/fps)
    assert.deepEqual(held.pose,end.pose)
    assert(held.t>end.t)

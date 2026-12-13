@@ -119,7 +119,11 @@ function timeline(shots,beat){
    stage.start=duration
    duration=Math.round((duration+stage.seconds)*1000)/1000
  }
- const score=beat?{beat,night:sequence.find(s=>s.night).start,lights:sequence.at(-4).start,dawn:sequence.at(-3).start}:null
+ const score=beat?{
+   beat,bars:Math.round(duration/(4*beat)),
+   kitchen:sequence.find(s=>s.actions).start,balcony:sequence.find(s=>s.zone===11).start,
+   night:sequence.find(s=>s.night).start,lights:sequence.at(-4).start,dawn:sequence.at(-3).start
+ }:null
  return {sequence,duration,score,sample:(time,aspect)=>sampleAt(sequence,time,aspect),cues:()=>eventsFor(sequence)}
 }
 export const tours={

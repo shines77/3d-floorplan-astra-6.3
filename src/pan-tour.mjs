@@ -1,17 +1,24 @@
-// v3 timing and gentle, mostly linear pans. Keep the two short dollies.
-// Only the camera stops; device actions and music run for the whole shot.
-// Work back from the final composition at the chosen mean degrees per second.
-function pan(name,zone,seconds,x,z,to,speed,tilt,y,fov,options={}){
- const hold=.5,travel=seconds-hold,[dx,dz]=options.drift??[0,0]
+// Keep the previous framing and timing up to the old stop, then pan in place.
+// Round the extension to whole frames at 60 FPS.
+function pan(name,zone,originalSeconds,x,z,to,speed,tilt,y,fov,options={}){
+ const pass=originalSeconds-.5,extra=15*Math.sign(speed)
+ const extension=Math.round(extra/speed*20)/20
+ const travel=pass+extension,hold=.8,[dx,dz]=options.drift??[0,0]
  function motion(time){
-   const u=time/travel,t=.82*u+.18*u*u*(3-2*u)
-   return {x:x+dx*t,y,z:z+dz*t,yaw:(to-speed*travel*(1-t))*Math.PI/180,pitch:tilt*Math.PI/180,r:0,fov}
+   const u=Math.min(time/pass,1),t=.82*u+.18*u*u*(3-2*u)
+   let heading=to-speed*pass*(1-t)
+   if(time>pass){
+     // Hermite interpolation matches the incoming angular velocity and
+     // reaches zero velocity at the new hold without pausing at the old one.
+     const v=Math.min(1,(time-pass)/extension)
+     heading+=extra*v*v*(3-2*v)+.82*speed*extension*v*(1-v)**2
+   }
+   return {x:x+dx*t,y,z:z+dz*t,yaw:heading*Math.PI/180,pitch:tilt*Math.PI/180,r:0,fov}
  }
- return {name,zone,seconds,travel,hold,motion,night:false,...options}
+ return {name,zone,seconds:travel+hold,pass,travel,hold,motion,night:false,...options}
 }
 
-// Headings are clockwise from north. Frame the entrance from inside and
-// finish the balcony views facing outdoors, as in the tracking cut.
+// Headings are clockwise from north. Each heading is now a through point.
 export const panShots=[
  pan('玄关',3,5.25,4.83,4.33,4,5,8,1.46,58),
  pan('客厅',0,7.25,9.18,4.64,231,5,10,1.5,58,{drift:[-.23,.16]}),

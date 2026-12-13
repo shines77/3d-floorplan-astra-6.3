@@ -53,7 +53,7 @@ const en={
  '显示 FPS':'Show FPS','Ctrl + F　·　静止时按需绘制':'Ctrl + F · Draw on demand when idle',
  'WebGL 2　·　垂直同步由浏览器管理':'WebGL 2 · The browser manages VSync.',
  '如画面卡顿，可切换到 30 FPS 或降低画质。':'For smoother playback, try 30 FPS or lower the quality.',
- '正在准备演示配乐':'Preparing tour music','后台合成配乐 · {bar} / 40 小节':'Composing music · Bar {bar} of 40',
+ '正在准备演示配乐':'Preparing tour music','后台合成配乐 · {bar} / {bars} 小节':'Composing music · Bar {bar} of {bars}',
  '正在混合立体声与混响':'Mixing stereo sound and reverb','演示配乐已就绪':'Tour music ready',
  '演示配乐不可用，可继续浏览':'Music unavailable. You can still explore.',
  '浏览器不支持音频，可继续浏览':'Audio unavailable. You can still explore.',

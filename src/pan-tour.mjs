@@ -1,17 +1,17 @@
-// Keep the previous framing and timing up to the old stop, then pan in place.
-// Round the extension to whole frames at 60 FPS.
+// Keep the original sweep and run it a third faster, including the final 5°.
+// Round the total travel to 50 ms so cuts land on 60 FPS frame boundaries.
 function pan(name,zone,originalSeconds,x,z,to,speed,tilt,y,fov,options={}){
- const pass=originalSeconds-.5,extra=15*Math.sign(speed)
- const extension=Math.round(extra/speed*20)/20
- const travel=pass+extension,hold=.8,[dx,dz]=options.drift??[0,0]
+ const sweep=(originalSeconds-.5)*speed,rate=speed*4/3,extra=5*Math.sign(speed)
+ const pass=sweep/rate,travel=Math.round((sweep+extra)/rate*20)/20
+ const extension=travel-pass,hold=.8,[dx,dz]=options.drift??[0,0]
  function motion(time){
    const u=Math.min(time/pass,1),t=.82*u+.18*u*u*(3-2*u)
-   let heading=to-speed*pass*(1-t)
+   let heading=to-sweep*(1-t)
    if(time>pass){
      // Hermite interpolation matches the incoming angular velocity and
      // reaches zero velocity at the new hold without pausing at the old one.
      const v=Math.min(1,(time-pass)/extension)
-     heading+=extra*v*v*(3-2*v)+.82*speed*extension*v*(1-v)**2
+     heading+=extra*v*v*(3-2*v)+.82*rate*extension*v*(1-v)**2
    }
    return {x:x+dx*t,y,z:z+dz*t,yaw:heading*Math.PI/180,pitch:tilt*Math.PI/180,r:0,fov}
  }

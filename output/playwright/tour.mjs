@@ -186,9 +186,13 @@ for(let t=0;t<duration;t+=.1){
 assert.equal(maxDoors,2)
 assert.deepEqual([...devices],[0,1,2,3,4,5,17])
 const pan=tours['v3.1']
-assert.equal(pan.duration,221.9)
+assert.equal(pan.duration,144.6)
 assert.equal(pan.score.beat,147/160)
-assert.equal(pan.score.bars,60)
+assert.equal(pan.score.bars,39)
+// The original entry sweep covered 23.75° in 4.75 seconds.
+const foyer=pan.sequence[1]
+assert.equal(foyer.pass,4.75*3/4)
+assert(Math.abs(foyer.motion(0).yaw*180/Math.PI+19.75)<1e-8)
 assert.deepEqual(pan.sequence.map(s=>s.name),sequence.map(s=>s.name))
 assert(!pan.cues().some(e=>e.id===-2),'Already open doors must not trigger sound')
 assert.deepEqual(pan.cues().filter(e=>e.id>=0).map(e=>[e.id,e.on]),
@@ -197,7 +201,8 @@ for(const shot of pan.sequence.filter(s=>!s.wide)){
  const stop=shot.start+shot.travel,end=pan.sample(stop+1e-7)
  const before=shot.motion(shot.pass-.001),via=shot.motion(shot.pass),after=shot.motion(shot.pass+.001)
  const direction=Math.sign(via.yaw-before.yaw)
- assert(Math.abs((end.pose.yaw-via.yaw)*180/Math.PI-15*direction)<1e-8)
+ assert(Math.abs((end.pose.yaw-via.yaw)*180/Math.PI-5*direction)<1e-8)
+ for(const state of end.levels.values())assert.deepEqual(state,{on:false,v:0})
  assert(Math.abs((after.yaw-via.yaw)/(via.yaw-before.yaw)-1)<.005)
  for(const axis of ['x','y','z','pitch','fov'])assert.equal(end.pose[axis],via[axis])
  assert(Math.abs(shot.seconds-shot.travel-.8)<1e-8)

@@ -82,7 +82,7 @@ The [build script](build.cjs) uses esbuild to bundle Three.js, scene code, the i
 | `npm run screenshots` | Use Edge and FFmpeg to regenerate three [856×480 screenshots](screenshots/) per language |
 | `npm run video` | Export and validate the MP4 with Edge WebCodecs, FFmpeg and ffprobe |
 
-Video export requires H.264 encoding in Edge and both FFmpeg and ffprobe on your PATH. The exporter samples the timeline frame by frame to produce a **1920×1080, 30 FPS** MP4 with stereo audio. The top-right badge shows the encoded frame rate. Tests can also display a frame number. Back up any existing file at the default destination before exporting to `output/尊崇大三居-自动演示-v3-1080p30.mp4`.
+Video export requires H.264 encoding in Edge and both FFmpeg and ffprobe on your PATH. The exporter renders the Simplified Chinese tour at Ultra quality, frame by frame, as a **1920×1080, 60 FPS** MP4 with stereo audio. Video sampling is independent of the browser player’s frame limit. The top-right badge shows the encoded frame rate. Tests can also display a frame number. Back up any existing file at the default destination before exporting to `output/尊崇大三居-自动演示-v3-1080p60.mp4`.
 
 Technical notes in Chinese cover [frame pacing and camera motion](docs/frame-pacing.md) and [materials and window views](docs/materials.md).
 

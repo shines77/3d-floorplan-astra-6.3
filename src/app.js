@@ -368,13 +368,20 @@ for(let x of [1.715,12.7]){
 }
 const passages=[]
 const jambInset=.021,jambWidth=.049,jambFace=.094
-function jamb(x,z,w,a,head,hinged=false){
- const frame=group(x,0,z,a,high)
+function jamb(x,z,w,a,head,hinged=false,pocket=false){
+ const frame=group(x,0,z,a,high),trim=pocket?group(x,0,z,a,cut):null
  const depth=hinged?2*jambFace:.166
  box(0,(H+head)/2,0,w,H-head,.155,wall,0,frame)
  for(const s of [-1,1]){
  const dx=s*(w/2-jambInset),X=x+dx*cos(a),Z=z-dx*sin(a)
- box(dx,head/2,0,jambWidth,head,depth,walnut,.003,frame)
+ // The pocket has two cheeks separated by a 60 mm opening for the sash.
+ const height=head-.0315
+ if(pocket){
+   for(const side of [-1,1]){
+     box(dx,height/2,side*.0565,jambWidth,height,.053,walnut,.003,frame)
+     box(dx,.52,side*.0565,jambWidth,1.04,.053,walnut,.003,trim)
+   }
+ }else box(dx,height/2,0,jambWidth,height,depth,walnut,.003,frame)
  // The full-height trim disappears in cutaway mode. Keep its lower section visible.
  if(hinged)box(X,.36,Z,jambWidth,.72,depth,walnut,.003,cut).rotation.y=a
  block(X,Z,jambWidth,depth,a)
@@ -431,8 +438,8 @@ function doorway(name,x,z,width,a=0,direction=-1,{main=false,flushPull=false}={}
  passages.push(it)
 }
 function sliding(name,x,z,w,a,stack=0){
- const h=2.36,half=(w-.09)/2
- jamb(x,z,w,a,h+.044)
+ const h=2.338,half=(w-.096)/2
+ jamb(x,z,w,a,2.404,false,!stack)
  const g=group(x,0,z,a),panes=[]
  const it=action(name,g,'passage',v=>{
  for(const {leaf,s} of panes){
@@ -443,14 +450,16 @@ function sliding(name,x,z,w,a,stack=0){
  it.sliding=true;it.max=2
  for(let s of [-1,1]){
  const leaf=group(s*half/2,0,0,0,g)
- leaf.position.z=stack?s*.033:-.005
- const panel=box(0,h/2+.028,0,half,h,.019,glass,0,leaf)
+ leaf.position.z=stack?s*.033:0
+ // Separate the panel, stiles and rails. No overlapping end faces at an open edge.
+ const panel=box(0,h/2+.028,0,half-.072,h-.08,.012,glass,0,leaf)
  for(const j of [-1,1]){
  box(j*(half-.036)/2,h/2+.028,0,.036,h,.049,graphite,0,leaf)
- box(0,h/2+.028+j*(h-.04)/2,0,half,.04,.05,graphite,0,leaf)
- if(!stack||stack!==s)box(-s*(half/2-.068),1.086,j*.048,.024,.302,.036,steel,.009,leaf)
+ box(0,h/2+.028+j*(h-.04)/2,0,half-.072,.04,.049,graphite,0,leaf)
+ if(!stack)box(-s*(half/2-.018),1.086,j*.026,.019,.262,.003,steel,.001,leaf)
+ else if(stack!==s)box(-s*(half/2-.068),1.086,j*.048,.024,.302,.036,steel,.009,leaf)
  }
- box(0,1.065,0,half,.016,.031,graphite,0,leaf)
+ box(0,1.065,0,half-.072,.016,.031,graphite,0,leaf)
  panes.push({leaf,s})
  bindLeaf(it,panel,half,.05)
  }
@@ -1120,7 +1129,8 @@ const burners=[1.493,1.943].map((z,i)=>{
  cyl(.006,.023,0,.001,.046,tip,g,.008,7)
  }
  merge(fire);fire.visible=false
- let glow=new T.PointLight(0x1c8fff,0,.54,1.6);glow.position.set(0,.123,0);fire.add(glow)
+ let glow=new T.PointLight(0x1c8fff,0,.54,1.6);// Keep light counts stable so ignition cannot recompile every lit material.
+ glow.position.copy(fire.position);glow.position.y+=.123;scene.add(glow)
  let b=action(i?'右灶':'左灶',p,'gas',v=>{knob.rotation.y=v*1.6;fire.visible=v>.24;glow.intensity=.051*v})
  b.fire=fire;return b
 })
@@ -1314,7 +1324,7 @@ function displayMode(){
  const walk=mode==='walk'
  $('tip').hidden=true
  high.visible=inside.visible=skyline.visible=walk;cut.visible=!walk
- for(let it of passages){it.o.scale.y=walk?1:it.sliding?.424:.324;it.boundsDirty=true}
+ for(let it of passages){it.o.scale.y=walk?1:it.sliding?.424:.324;it.o.position.y=!walk&&it.sliding?.017:0;it.boundsDirty=true}
  configureLight()
  kTop.visible=walk||kitchen&&mode!=='plan'
  for(let c of cabinets)if(c.upper)c.o.visible=kTop.visible
@@ -1898,6 +1908,11 @@ window.onresize=()=>{
  if(compact.matches&&!collapsed)collapse(true);layout()}
 layout(false);environment(false);updateMap();collapse(collapsed);overview()
 Promise.all(pending).then(()=>{
+ // Upload the merged flames and link their shader behind the loading screen.
+ for(const b of burners)b.fire.visible=true
+ drawScene(performance.now())
+ for(const b of burners)b.fire.visible=false
+ renderer.shadowMap.needsUpdate=dirty=true
  frame(performance.now())
  $('loading').hidden=true
 }).catch(error=>{console.error(error);$('loading').textContent='无法载入内嵌材质，请使用支持 WebGL 2 的浏览器。'})

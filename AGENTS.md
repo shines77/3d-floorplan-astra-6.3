@@ -13,7 +13,7 @@
 
 ## 架构设计与项目目录
 
-- [build.cjs](build.cjs) 使用 esbuild 将前端脚本、[界面模板](src/view.html)、[户型原图](src/plan.jpg) 和 [材质贴图](src/maps/) 打包到 HTML。
+- [build.cjs](build.cjs) 使用 esbuild 将前端脚本、[界面模板](src/view.html)、[户型原图](floorplans/三室两厅两卫-尊崇大三居-户型平面图.jpg) 和 [材质贴图](src/maps/) 打包到 HTML。
 - [src/app.js](src/app.js) 管理 Three.js / WebGL 2 场景、灯光、镜面、设备与交互。[graphics.mjs](src/graphics.mjs) 管理画质和 FPS，[motion.mjs](src/motion.mjs) 处理指针输入与镜头平滑，[gallery.mjs](src/gallery.mjs) 生成电视画面。
 - [navigation.mjs](src/navigation.mjs) 与 [picking.mjs](src/picking.mjs) 处理碰撞及拾取遮挡。[audio.mjs](src/audio.mjs) 与 [acoustics.mjs](src/acoustics.mjs) 处理 Web Audio 音效和空间传播。
 - [tour.mjs](src/tour.mjs) 为网页和视频提供同一演示时间轴。[film.mjs](src/film.mjs) 合成画面与字幕，[music.mjs](src/music.mjs) 管理播放时钟，[score.mjs](src/score.mjs) 提供共用配乐。

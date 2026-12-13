@@ -16,7 +16,7 @@ const code=esbuild.buildSync({
   try{
     const p=await br.newPage({viewport:{width:1366,height:768},offline:true})
     await p.setContent(fs.readFileSync('src/view.html','utf8')
-      .replace('@plan',fs.readFileSync('src/plan.jpg').toString('base64'))
+      .replace('@plan',fs.readFileSync('floorplans/三室两厅两卫-尊崇大三居-户型平面图.jpg').toString('base64'))
       .replace('@script',()=>code.replace(/<\/script/gi,'<\\/script')))
     await p.waitForSelector('#loading',{state:'hidden'})
     // Test both frames and half frames against the same geometry used by free walking.

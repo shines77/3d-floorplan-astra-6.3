@@ -6,6 +6,24 @@ Explore a 154.8 m² apartment built from a [three-bedroom, two-bathroom floor pl
 
 **[Get the offline page](dist/index.html)** · [Original prompt](#original-prompt) · [Build and test](#build-and-test) · [License](LICENSE)
 
+## Original floor plan
+
+<a href="floorplans/三室两厅两卫-尊崇大三居-户型平面图.jpg"><img src="floorplans/三室两厅两卫-尊崇大三居-户型平面图.jpg" width="300" alt="Original plan of the 154.8 m² apartment with three bedrooms and two bathrooms"></a>
+
+Click the plan to view it at full size. The scene is a design visualization. Verify dimensions against the actual property.
+
+## Original prompt
+
+Source credit goes to [光年外的Ping@xxuln1](https://x.com/xxuln1/status/2131704883510202865).
+
+> 根据这张户型平面图，帮我生成一个3D的现代风的HTML文件，配音效，要可交互，发挥你最大的能力做的逼真一些，把控好每一处细节，各区域灯光独立控制，厨房水龙头可开关，燃气灶可开关，冰箱可开关，橱柜都可打开。
+
+**English translation**
+
+> Use this floor plan to create an interactive HTML file showing a modern 3D interior with sound effects. Make it as realistic as you can and pay attention to every detail. Give each area independent lighting controls. Let me turn the kitchen tap and gas burners on and off, open and close the refrigerator, and open every cabinet.
+
+## In the browser
+
 ![Daytime cutaway with independent switches for all 12 lighting zones](screenshots/astra-overview.jpg)
 
 ## Open the apartment
@@ -64,18 +82,6 @@ The [build script](build.cjs) uses esbuild to bundle Three.js, scene code, the i
 Video export requires H.264 encoding in Edge and both FFmpeg and ffprobe on your PATH. The exporter samples the timeline frame by frame to produce a **1920×1080, 30 FPS** MP4 with stereo audio. The top-right badge shows the encoded frame rate. Tests can also display a frame number. Back up any existing file at the default destination before exporting to `output/尊崇大三居-自动演示-v3-1080p30.mp4`.
 
 Technical notes in Chinese cover [frame pacing and camera motion](docs/frame-pacing.md) and [materials and window views](docs/materials.md).
-
-## Original prompt
-
-Source credit goes to [光年外的Ping@xxuln1](https://x.com/xxuln1/status/2131704883510202865). The [original floor plan](floorplans/三室两厅两卫-尊崇大三居-户型平面图.jpg) is stored under `floorplans/`. The scene is a design visualization. Verify dimensions against the actual property.
-
-```text
-根据这张户型平面图，帮我生成一个3D的现代风的HTML文件，配音效，要可交互，发挥你最大的能力做的逼真一些，把控好每一处细节，各区域灯光独立控制，厨房水龙头可开关，燃气灶可开关，冰箱可开关，橱柜都可打开。
-```
-
-**English translation**
-
-> Use this floor plan to create an interactive HTML file showing a modern 3D interior with sound effects. Make it as realistic as you can and pay attention to every detail. Give each area independent lighting controls. Let me turn the kitchen tap and gas burners on and off, open and close the refrigerator, and open every cabinet.
 
 ## License and credits
 

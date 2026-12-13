@@ -6,7 +6,7 @@ const maps=Object.fromEntries(fs.readdirSync('src/maps').map(n=>{
 }))
 const code=esbuild.buildSync({
   stdin:{contents:fs.readFileSync('src/app.js','utf8')+
-    '\nObject.assign(window,{space,rooms,passages,moveLeaf,enter,devices,getPose:()=>pose,getSound:()=>sound})',
+    '\nObject.assign(window,{space,rooms,passages,moveLeaf,enter,devices,hit,toggle,instruction,entryDoors,getPose:()=>pose,getSound:()=>sound})',
     resolveDir:require('path').resolve('src')},
   bundle:true,define:{__RESIDENCE_MAPS__:JSON.stringify(maps)},write:false
 }).outputFiles[0].text
@@ -14,7 +14,7 @@ const code=esbuild.buildSync({
 ;(async()=>{
   const br=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
   try{
-    const p=await br.newPage({viewport:{width:960,height:620},offline:true})
+    const p=await br.newPage({viewport:{width:1366,height:768},offline:true})
     await p.setContent(fs.readFileSync('src/view.html','utf8')
       .replace('@plan',fs.readFileSync('src/plan.jpg').toString('base64'))
       .replace('@script',()=>code.replace(/<\/script/gi,'<\\/script')))
@@ -22,32 +22,61 @@ const code=esbuild.buildSync({
     await p.mouse.click(40,32)
     console.log(await p.evaluate(async()=>{
       const check=(ok,info)=>{if(!ok)throw Error(info)}
+      const pickMs={}
+      for(const [id,x,y,label] of [[3,535,351,'入户门'],[2,367,345,'水龙头']]){
+        enter(id)
+        await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))
+        check(hit(x,y)?.label===label,'Missed '+label)
+        const start=performance.now()
+        for(let j=0;j<80;j++)check(hit(x+Math.sin(j),y+Math.cos(j))?.label===label,'Unstable '+label)
+        pickMs[label]=(performance.now()-start)/80
+        check(pickMs[label]<8,'Excessive picking time for '+label)
+      }
+      enter(3)
       for(const door of passages){
         const {x,z}=door.o.position
-        door.on=false;moveLeaf(door,0)
+        door.level=0;door.on=false;moveLeaf(door,0)
         check(!space.free(x,z),door.label+' must block passage')
-        door.on=true;moveLeaf(door,1)
-      }
-      // A 5 cm flood fill from the foyer must reach every actual camera preset.
-      const step=.05,q=[[95,79]],visited=new Set([95+79*512])
-      for(let i=0;i<q.length;i++){
-        const [x,z]=q[i]
-        for(const [u,v] of [[x+1,z],[x,z+1],[x-1,z],[x,z-1]]){
-          if(!visited.has(u+v*512)&&space.free(u*step,v*step-2)){
-            visited.add(u+v*512);q.push([u,v])
-          }
+        const full=door===passages[1]||door.sliding
+        check(door.max===(full?2:1),door.label+' wrong swing limit')
+        for(const level of full?[1,2,1,0,1,2]:[1,0,1]){
+          check(instruction(door)===['关闭','半开','全开'][level],door.label+' wrong hint')
+          toggle(door,true,true)
+          check(door.level===level,door.label+' wrong stop')
+          moveLeaf(door,level/door.max)
+          if(!door.sliding)check(!space.obstructed(door.leaves[0].solid),'Obstructed '+door.label)
         }
       }
-      for(const [i,r] of rooms.entries()){
-        enter(i)
-        const {x,z}=getPose()
-        check(space.free(x,z)&&q.some(([a,b])=>Math.hypot(x-a*step,z-b*step+2)<.06),'Unreachable '+r.name)
+      for(const door of entryDoors){
+        toggle(door,true,true);moveLeaf(door,1)
+        check(door.v===1&&door.on,'Unable to open '+door.label)
+        toggle(door,false,true);moveLeaf(door,0)
+      }
+      for(const level of [1,2]){
+        const service=passages[1]
+        service.level=level;moveLeaf(service,level/2)
+        // A 5 cm flood fill from the foyer must reach every actual camera preset.
+        const step=.05,q=[[95,79]],visited=new Set([95+79*512])
+        for(let i=0;i<q.length;i++){
+          const [x,z]=q[i]
+          for(const [u,v] of [[x+1,z],[x,z+1],[x-1,z],[x,z-1]]){
+            if(!visited.has(u+v*512)&&space.free(u*step,v*step-2)){
+              visited.add(u+v*512);q.push([u,v])
+            }
+          }
+        }
+        for(const [i,r] of rooms.entries()){
+          enter(i)
+          const {x,z}=getPose()
+          check(space.free(x,z)&&q.some(([a,b])=>Math.hypot(x-a*step,z-b*step+2)<.06),'Unreachable '+r.name)
+        }
+        check(q.some(([u,v])=>u===190&&v===20),'Service balcony blocked at level '+level)
       }
       check(space.move(4.6,7,4,0).x<5.2,'Crossed coffee table')
       check(space.move(4.6,7,-4,0).x>3.6,'Crossed living room wall')
       const entry=passages[0]
       Object.assign(getPose(),{x:4.85,z:0})
-      entry.on=false;moveLeaf(entry,0)
+      entry.level=0;entry.on=false;moveLeaf(entry,0)
       check(entry.blocked&&entry.v>0&&space.free(4.85,0),'Closing door crossed the player')
       enter(2);moveLeaf(entry,0)
       check(!entry.blocked&&entry.v===0,'Could not finish closing door')
@@ -72,12 +101,26 @@ const code=esbuild.buildSync({
         await new Promise(ok=>setTimeout(ok,780))
         return channels.map(rms)
       }
-      const near=await sample(1,0),far=await sample(4,0)
+      const near=await sample(1,0),far=await sample(2,0),behindWall=await sample(4,0)
       const left=await sample(1,Math.PI/2),right=await sample(1,-Math.PI/2)
       const ratio=(far[0]+far[1])/(near[0]+near[1])
-      check(ratio>.19&&ratio<.31,'Unexpected distance attenuation '+ratio)
+      check(ratio>.40&&ratio<.6,'Unexpected distance attenuation '+ratio)
       check(left[0]>left[1]*1.6&&right[1]>right[0]*1.6,'Incorrect stereo direction')
-      return {reachable:rooms.length,obstacles:space.solids.length,ratio,left,right}
+      check(behindWall[0]+behindWall[1]<(near[0]+near[1])*.18,'Missing partition loss')
+      const levels=[],cutoffs=[],kitchen=passages[7]
+      for(const level of [0,1,2]){
+        kitchen.level=level;kitchen.on=level>0;moveLeaf(kitchen,level/2)
+        Object.assign(getPose(),{x:8.42,z:1.68,y:1.45,pitch:0,yaw:Math.PI/2})
+        audio.listen(true,getPose())
+        await new Promise(ok=>setTimeout(ok,920))
+        levels.push(channels.map(rms).reduce((a,b)=>a+b))
+        cutoffs.push(audio.sources.get(tap).filter.frequency.value)
+      }
+      check(levels[1]>levels[0]*1.8&&levels[2]>levels[1]*1.22,'Door transmission '+levels)
+      check(cutoffs[0]<1100&&cutoffs[2]>12000,'Door filtering '+cutoffs)
+      const tails=rooms.map((_,i)=>audio.reverb.impulse(i).duration)
+      check(tails[8]>tails[4]*2&&tails[4]>tails[10],'Incorrect room tails')
+      return {pickMs,reachable:rooms.length,obstacles:space.solids.length,ratio,left,right,levels,cutoffs,tails}
     }))
   }finally{await br.close()}
 })()

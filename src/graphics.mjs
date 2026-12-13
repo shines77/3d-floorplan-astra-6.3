@@ -6,6 +6,15 @@ const tiers=[
  {msaa:8,filter:16,scale:1.25,limit:4.2}
 ]
 const storageKey='apartment.display.v1'
+// Use a stable presentation grid. After a stall start a new grid instead of
+// squeezing a catch-up frame into the very next screen refresh.
+export function frameTime(t,next,limit){
+ if(!limit||!next)return t
+ const step=1000/limit
+ if(t<next-Math.min(4,step*.4))return null
+ return t-next>=step*.48?t:next
+}
+
 export function graphics(renderer,post,apply){
  const gl=renderer.getContext()
  const samples=format=>Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES)||[])
@@ -68,13 +77,10 @@ export function graphics(renderer,post,apply){
  show(!!settings.visible);sync(false)
  return {
    mount(parent){panel.close();parent.append(fps,panel)},
-   // Keep fractional deadlines so a missed callback does not halve the frame rate.
-   due(t){
-     if(!settings.limit)return true
-     const step=1000/settings.limit
-     if(t<next-1)return false
-     next=next&&t-next<step?next+step:t+step
-     return true
+   tick(t){
+     const stamp=frameTime(t,next,settings.limit)
+     if(stamp!==null&&settings.limit)next=stamp+1000/settings.limit
+     return stamp
    },
    rendered(){count++},
    report(t,paused){

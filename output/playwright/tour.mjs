@@ -1,9 +1,30 @@
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import {sequence,duration,sample,lightOrder,fps} from '../../src/tour.mjs'
+import {frameTime} from '../../src/graphics.mjs'
+import {Transport} from '../../src/music.mjs'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 
+// Verify fractional deadlines across common panel refresh rates and a missed frame.
+for(const hz of [60,75,90,120,144,165,240])for(const limit of [30,60,120]){
+ let next=0,frames=0
+ for(let i=0;i<hz*5;i++){
+   const stamp=frameTime(Math.round(i*10000/hz)/10,next,limit)
+   if(stamp===null)continue
+   next=stamp+1000/limit
+   frames++
+ }
+ assert.equal(frames,Math.min(hz,limit)*5,`${hz} Hz at ${limit} FPS`)
+}
+assert.equal(frameTime(1050,1000+1000/30,30),1050)
+assert.equal(frameTime(1067,1050+1000/30,30),null)
+assert.equal(frameTime(1067,1080,0),1067)
+// The audio clock can stand still across samples within one Web Audio block.
+const clock=new Transport({state:'running',currentTime:0,createGain:()=>({connect(){}})})
+clock.play(42)
+const base=performance.now()
+assert(Math.abs(clock.position(base+1000/30)-clock.position(base)-1/30)<.00001)
 assert(duration>=90&&duration<=150)
 assert.equal(new Set(sequence.filter(s=>!s.wide&&!s.night).map(s=>s.zone)).size,12)
 const [orbit,sun,finish,plan]=sequence.slice(-4)

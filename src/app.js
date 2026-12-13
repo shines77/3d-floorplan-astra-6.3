@@ -1998,10 +1998,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&tour&&!tou
 function frame(t){
  requestAnimationFrame(frame)
  display.report(t,tour?.paused)
- if(!display.due(t))return
+ t=display.tick(t)
+ if(t===null)return
  let dt=Math.max(0,Math.min(.09,(t-last)/1000));last=t
  if(tour){
-   if(!tour.paused)present(clamp(tour.transport.position(),0,duration))
+   if(!tour.paused)present(clamp(tour.transport.position(t),0,duration))
    return
  }
  if(mode==='walk'&&$('overlay').hidden){

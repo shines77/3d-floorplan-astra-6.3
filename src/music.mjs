@@ -23,7 +23,8 @@ export function prepareMusic(seconds){
  })
 }
 
-// The same absolute clock drives the audio cursor and the camera, regardless of the render cap.
+// Sample the camera on the display timeline. AudioContext advances in blocks,
+// so use it to correct clock drift, never as a per-frame animation step.
 export class Transport {
  constructor(ctx,buffer){
    this.ctx=ctx
@@ -39,7 +40,9 @@ export class Transport {
  play(offset){
    this.stop()
    this.clock=this.ctx?.state==='running'?this.ctx:null
-   this.start=(this.clock?this.clock.currentTime:performance.now()*.001)-offset
+   this.offset=offset
+   this.visualStart=performance.now()*.001-offset
+   if(this.clock)this.start=this.clock.currentTime-offset
    if(!this.buffer||!this.ctx||offset>=this.buffer.duration)return
    const c=this.ctx,src=c.createBufferSource(),fade=c.createGain()
    src.buffer=this.buffer
@@ -49,10 +52,16 @@ export class Transport {
    src.start(c.currentTime,offset)
    this.voice={src,fade}
  }
- position(){
-   const time=(this.clock?this.clock.currentTime:performance.now()*.001)-this.start
-   if(!this.clock&&this.ctx?.state==='running')this.play(time)
-   return time
+ position(stamp){
+   const now=performance.now()*.001
+   if(!this.clock&&this.ctx?.state==='running')this.play(Math.max(this.offset,now-this.visualStart))
+   if(this.clock){
+     const drift=(this.clock.currentTime-this.start)-(now-this.visualStart)
+     // Ignore normal audio block jitter and ease out sustained drift.
+     if(Math.abs(drift)>.12)this.visualStart-=drift
+     else if(Math.abs(drift)>.010)this.visualStart-=Math.min(.00025,Math.max(-.00025,drift*.01))
+   }
+   return Math.max(this.offset,stamp*.001-this.visualStart)
  }
  stop(){
    if(!this.voice)return

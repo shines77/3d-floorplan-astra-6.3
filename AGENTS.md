@@ -14,7 +14,7 @@
 ## 架构设计与项目目录
 
 - [build.cjs](build.cjs) 使用 esbuild 将前端脚本、[界面模板](src/view.html)、[户型原图](src/plan.jpg) 和 [材质贴图](src/maps/) 打包到 HTML。
-- [src/app.js](src/app.js) 管理 Three.js / WebGL 2 场景、灯光、镜面、设备与交互。[graphics.mjs](src/graphics.mjs) 管理画质和 FPS，[gallery.mjs](src/gallery.mjs) 生成电视画面。
+- [src/app.js](src/app.js) 管理 Three.js / WebGL 2 场景、灯光、镜面、设备与交互。[graphics.mjs](src/graphics.mjs) 管理画质和 FPS，[motion.mjs](src/motion.mjs) 处理指针输入与镜头平滑，[gallery.mjs](src/gallery.mjs) 生成电视画面。
 - [navigation.mjs](src/navigation.mjs) 与 [picking.mjs](src/picking.mjs) 处理碰撞及拾取遮挡。[audio.mjs](src/audio.mjs) 与 [acoustics.mjs](src/acoustics.mjs) 处理 Web Audio 音效和空间传播。
 - [tour.mjs](src/tour.mjs) 为网页和视频提供同一演示时间轴。[film.mjs](src/film.mjs) 合成画面与字幕，[music.mjs](src/music.mjs) 管理播放时钟，[score.mjs](src/score.mjs) 提供共用配乐。
 - [tools/](tools/) 包含逐帧导出、配乐混音和视频编码脚本。`.cache/` 存放临时文件，`output/` 存放本地成片和 [Playwright 回归脚本与截图](output/playwright/)。
@@ -39,6 +39,7 @@
 
 详细说明按需放入 `docs/`，此处保留索引和简短介绍。
 
+- [帧率与镜头运动](docs/frame-pacing.md) 说明浏览器调度、GPU 计时、限帧和输入平滑的实现与验证。
 - [室内材质与窗景资源](docs/materials.md) 记录素材来源、许可、文件命名和用途。
 
 ## 沟通规则

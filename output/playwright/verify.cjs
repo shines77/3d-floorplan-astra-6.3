@@ -6,6 +6,12 @@ let p=await browser.newPage({viewport:{width:1366,height:768},offline:true}),err
 p.on('pageerror',e=>errors.push(e.message))
 p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
 await p.addInitScript(()=>{
+ window.noiseEvents=0
+ const start=AudioBufferSourceNode.prototype.start
+ AudioBufferSourceNode.prototype.start=function(...args){
+   if(!this.loop)noiseEvents++
+   return start.apply(this,args)
+ }
  const connect=AudioNode.prototype.connect
  AudioNode.prototype.connect=function(to,...args){
  if(to===this.context.destination){
@@ -46,7 +52,7 @@ await p.evaluate(()=>{for(let i=0;i<12;i++){
 }})
 console.log('12 individual lights OK')
 await click('#day');await click('#kitchen');await wait(450)
-for(let [i,x,y] of [[0,422,328],[1,759,381],[2,871,392]]){
+for(let [i,x,y] of [[0,367,345],[1,850,398],[2,997,422]]){
  await p.mouse.click(x,y)
  const state=await p.locator('[data-toggle="'+i+'"]').getAttribute('aria-checked')
  console.log('Model click',i,state,await p.locator('#toast').textContent())
@@ -77,17 +83,61 @@ await click('[data-all="1"]');assert.equal(await p.locator('[data-door].on').cou
 await click('#home');await click('#ref');assert(await p.locator('#blueprint').evaluate(el=>el.naturalWidth>0));await click('#close')
 await click('#plan');await click('#walk')
 const heading=()=>p.locator('#compass').evaluate(el=>parseFloat(el.style.transform.slice(7)))
-// The click updates the mode immediately. The compass changes on the next rendered frame.
-await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+const locked=()=>p.evaluate(()=>document.pointerLockElement?.id==='view')
+const pos=()=>p.evaluate(()=>{let l=analyser.context.listener;return [l.positionX.value,l.positionZ.value]})
+await wait(850);assert(await locked())
+await p.screenshot({path:__dirname+'/walk.jpg',quality:94})
+const crop={x:170,y:170,width:410,height:340}
+const normal=await p.screenshot({clip:crop})
+await p.mouse.wheel(0,110);await wait(900)
+assert(!normal.equals(await p.screenshot({clip:crop})),'Wide zoom should work under pointer lock')
+await p.mouse.wheel(0,-110);await wait(900)
 const before=await heading()
-await p.mouse.move(500,380);await p.mouse.down()
-await p.mouse.move(612,380,{steps:4});await wait(650)
-assert(await heading()<before-10,'Dragging right should turn the walk camera right')
-await p.mouse.move(417,380,{steps:4});await p.mouse.up();await wait(650)
-assert(await heading()>before+10,'Dragging left should turn the walk camera left')
-console.log('Walk mouse yaw OK')
-await p.keyboard.down('w');await wait(350);await p.keyboard.up('w')
-await p.keyboard.press('Escape');await wait(300);assert(await p.locator('#home.active').count())
+// No mouse buttons are held.
+await p.mouse.move(640,706,{steps:4});await wait(650)
+assert(await heading()<before-10,'Turn right under pointer lock')
+await p.mouse.move(410,706,{steps:4});await wait(650)
+assert(await heading()>before+10,'Turn left under pointer lock')
+const start=await pos()
+await p.keyboard.down('w');await wait(570);await p.keyboard.up('w')
+await wait(250);const end=await pos()
+assert(Math.hypot(end[0]-start[0],end[1]-start[1])>.1)
+await p.keyboard.press('Escape');await wait(350)
+assert(!await locked());assert(await p.locator('#walk.active').count())
+const after=await pos();assert(Math.hypot(end[0]-after[0],end[1]-after[1])<.015)
+console.log('Pointer lock, free look, movement and Escape OK')
+await click('#home')
+await click('[data-room="3"]');await wait(700);await click('#passages')
+assert.equal(await p.locator('[data-passage]').count(),10)
+await p.mouse.click(535,351);await wait(1400)
+assert.equal(await p.locator('[data-toggle="0"]').getAttribute('aria-checked'),'true')
+await shot('doors')
+await click('[data-passage="0"]');await wait(1500)
+await click('#resume');await wait(650);assert(await locked())
+const front=()=>p.locator('[data-toggle="0"]').getAttribute('aria-checked')
+await p.mouse.down();await p.mouse.up();await wait(1200)
+assert.equal(await front(),'true')
+// The open leaf is now to the right of the crosshair.
+await p.keyboard.press('Escape');await wait(400)
+await click('[data-passage="0"]');await wait(2000)
+assert.equal(await front(),'false')
+await click('#resume');await wait(650);assert(await locked())
+const noises=()=>p.evaluate(()=>window.noiseEvents)
+const initial=await noises()
+await p.keyboard.down('w')
+await p.waitForFunction(()=>analyser.context.listener.positionZ.value<.28,null,{timeout:18000})
+await wait(480)
+const steps=await noises()
+assert(steps>initial,'Footsteps should sound while moving')
+await wait(450);await p.keyboard.up('w')
+assert.equal(await noises(),steps,'No more footsteps against the closed door')
+const [,wall]=await pos();assert(wall>.198&&wall<.258)
+await p.keyboard.press('e');await wait(1800)
+await p.keyboard.down('w')
+await p.waitForFunction(()=>analyser.context.listener.positionZ.value<-.3,null,{timeout:12000})
+await p.keyboard.up('w');await p.keyboard.press('Escape')
+console.log('Entry model pick, closed-door blocking, E and open-door traversal OK')
+await click('#home')
 await p.setViewportSize({width:390,height:844});await wait(900);await shot('mobile')
 await click('#expand');await click('#kitchen');await click('#expand');await shot('mobilepanel')
 console.log('Errors',errors);assert.equal(errors.length,0)

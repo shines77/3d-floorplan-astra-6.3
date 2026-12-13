@@ -5,6 +5,7 @@
   "main": "index.html",
   "scripts": {
     "test": "node output/playwright/verify.cjs",
+    "test:spatial": "node output/playwright/spatial.cjs",
     "build": "node build.cjs"
   },
   "keywords": [],

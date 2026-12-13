@@ -82,20 +82,24 @@ export function projector(canvas){
    c.beginPath();c.roundRect(0,0,109,39,19);c.fill()
    write(String(s.index+1).padStart(2,'0')+' / '+sequence.length,21,27,20,'white',600)
    c.restore()
-   // Only the export burns in its fixed presentation rate, frame index and progress line.
+   // The export shows the fixed presentation rate and progress line. Tests may request a frame index.
    // The web player has its own live FPS counter and interactive seek bar.
    const fps=Number(canvas.dataset.exportFps)
    if(fps>0){
      const total=Math.round(duration*fps),frame=Math.min(total,Math.round(s.time*fps)+1)
+     const debug=canvas.dataset.debugFrame==='1'
+     const width=debug?204:132
      c.save()
      c.translate(w*.955,h*.064);c.scale(scale,scale)
      c.fillStyle='rgba(28,33,34,.78)'
-     c.beginPath();c.roundRect(-204,0,204,39,19);c.fill()
+     c.beginPath();c.roundRect(-width,0,width,39,19);c.fill()
      c.fillStyle='#83e5ac'
-     c.beginPath();c.arc(-185,19.5,4,0,Math.PI*2);c.fill()
-     write(fps.toFixed(1)+' FPS',-172,27,20,'white',600)
-     c.textAlign='right'
-     write('#'+String(frame).padStart(4,'0'),-18,26,18,'#ffd296',600)
+     c.beginPath();c.arc(19-width,19.5,4,0,Math.PI*2);c.fill()
+     write(fps.toFixed(1)+' FPS',32-width,27,20,'white',600)
+     if(debug){
+       c.textAlign='right'
+       write('#'+String(frame).padStart(4,'0'),-18,26,18,'#ffd296',600)
+     }
      c.restore()
      c.fillStyle='#eaaa63';c.fillRect(0,h-4*scale,w*frame/total,4*scale)
    }

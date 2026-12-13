@@ -226,11 +226,14 @@ try{
    try{
      const web=inspect(fps*4)
      film.dataset.exportFps=String(fps)
-     return [web,inspect(fps*4),inspect(fps*4+1)]
-   }finally{delete film.dataset.exportFps;delete c.fillText}
+     const release=inspect(fps*4)
+     film.dataset.debugFrame='1'
+     return [web,release,inspect(fps*4),inspect(fps*4+1)]
+   }finally{delete film.dataset.exportFps;delete film.dataset.debugFrame;delete c.fillText}
  },fps)
  assert.deepEqual(overlays[0],{labels:[],line:false})
- for(const i of [1,2])assert.deepEqual(overlays[i],{labels:[fps.toFixed(1)+' FPS','#'+String(fps*4+i).padStart(4,'0')],line:true})
+ assert.deepEqual(overlays[1],{labels:[fps.toFixed(1)+' FPS'],line:true})
+ for(const i of [1,2])assert.deepEqual(overlays[i+1],{labels:[fps.toFixed(1)+' FPS','#'+String(fps*4+i).padStart(4,'0')],line:true})
  const stove=sequence.find(s=>s.actions?.some(([id])=>id===1)).start+2.8
  await seek(stove)
  await p.screenshot({path:'output/playwright/demo.jpg',quality:93})

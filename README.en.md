@@ -1,12 +1,12 @@
 # 3DFloorPlan Astra
 
-[简体中文](README.md) · **English**
+| [简体中文](README.md) | **English** |
 
 Explore a 154.8 m² apartment built from a [three-bedroom, two-bathroom floor plan](floorplans/三室两厅两卫-尊崇大三居-户型平面图.jpg). Start with a cutaway view, walk into the kitchen and turn on the tap. Step back into the dining room and close the door to hear how the sound changes.
 
 **[Get the offline page](dist/index.html)** · [Original prompt](#original-prompt) · [Build and test](#build-and-test) · [License](LICENSE)
 
-## Original floor plan
+## Floor plan
 
 <a href="floorplans/三室两厅两卫-尊崇大三居-户型平面图.jpg"><img src="floorplans/三室两厅两卫-尊崇大三居-户型平面图.jpg" width="300" alt="Original plan of the 154.8 m² apartment with three bedrooms and two bathrooms"></a>
 

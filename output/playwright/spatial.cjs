@@ -112,6 +112,27 @@ const code=esbuild.buildSync({
           if(!door.sliding)check(!space.obstructed(door.leaves[0].solid),'Obstructed '+door.label)
         }
       }
+      // Walk the narrow aisle beside the dining chairs, then turn through the slider.
+      const kitchen=passages[7]
+      for(const level of [0,1,2]){
+        kitchen.level=level;kitchen.on=level>0
+        moveLeaf(kitchen,level/2)
+        for(const x of [8.39,8.47,8.55]){
+          const aisle=space.move(x,3.9,0,-2.22)
+          check(Math.abs(aisle.z-1.68)<1e-6,'Dining chair blocked the aisle at '+x)
+          const inside=space.move(aisle.x,aisle.z,9.62-x,0)
+          if(!level){
+            check(inside.x<8.82,'Crossed the closed kitchen door')
+            continue
+          }
+          check(Math.abs(inside.x-9.62)<1e-6,'Kitchen entrance blocked at level '+level)
+          const outside=space.move(inside.x,inside.z,x-inside.x,0)
+          const back=space.move(outside.x,outside.z,0,2.22)
+          check(Math.abs(back.x-x)<1e-6&&Math.abs(back.z-3.9)<1e-6,'Kitchen exit blocked at '+x)
+        }
+      }
+      check(space.move(8.47,2.666,-1,0).x>8.3,'Crossed dining chair')
+      check(space.move(8.47,2.666,1,0).x<8.74,'Crossed kitchen partition')
       for(const door of entryDoors){
         toggle(door,true,true);moveLeaf(door,1)
         check(door.v===1&&door.on,'Unable to open '+door.label)
@@ -172,7 +193,7 @@ const code=esbuild.buildSync({
       check(ratio>.40&&ratio<.6,'Unexpected distance attenuation '+ratio)
       check(left[0]>left[1]*1.6&&right[1]>right[0]*1.6,'Incorrect stereo direction')
       check(behindWall[0]+behindWall[1]<(near[0]+near[1])*.18,'Missing partition loss')
-      const levels=[],cutoffs=[],kitchen=passages[7]
+      const levels=[],cutoffs=[]
       for(const level of [0,1,2]){
         kitchen.level=level;kitchen.on=level>0;moveLeaf(kitchen,level/2)
         Object.assign(getPose(),{x:8.42,z:1.68,y:1.45,pitch:0,yaw:Math.PI/2})

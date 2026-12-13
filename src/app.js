@@ -987,7 +987,10 @@ for(let s of [-1,1]){
  box(7.36,.37,2.018+s*.61,.649,.741,.135,espresso,.037)
  for(let j=-1;j<=1;j++){
  let z=2.018+j*.648,x=7.36+s*.298
- chair(7.36+s*.754,z,-s*pi/2,j===0?sage:sand)
+ // Tuck the kitchen-side seats under the tabletop. Move their colliders and
+ // shadows with them, leaving 18 cm of steering room for the walking disc.
+ const seatOffset=s>0?.589:.754
+ chair(7.36+s*seatOffset,z,-s*pi/2,j===0?sage:sand)
  cyl(x,.823,z,.191,.009,espresso)
  ring(x,.828,z,.178,.002,brass)
  lathe([[0,0],[.093,0],[.105,.006],[.128,.027],[.14,.032],[.14,.036],[.123,.033],[.09,.012],[0,.012]],porcelain,base,x,.83,z)

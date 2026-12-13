@@ -8,17 +8,18 @@ import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 
 // Verify fractional deadlines across common panel refresh rates and a missed frame.
-for(const hz of [60,75,90,120,144,165,240])for(const limit of [30,60,120]){
+const caps=[30,60,75,90,120,144,165,180,240]
+for(const hz of caps)for(const limit of [0,...caps]){
  let next=0,frames=0,last=0
- for(let i=0;i<hz*5;i++){
+ for(let i=0;i<hz*30;i++){
    const t=Math.round(i*10000/hz)/10
    const stamp=frameTime(t,next,limit,t-last)
    last=t
    if(stamp===null)continue
-   next=stamp+1000/limit
+   if(limit)next=stamp+1000/limit
    frames++
  }
- assert.equal(frames,Math.min(hz,limit)*5,`${hz} Hz at ${limit} FPS`)
+ assert.equal(frames,Math.min(hz,limit||hz)*30,`${hz} Hz at ${limit} FPS`)
 }
 for(const hz of [59.94,60.06,119.88,120.12]){
  let next=0,last=0

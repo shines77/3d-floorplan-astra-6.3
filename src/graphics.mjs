@@ -11,13 +11,15 @@ const storageKey='apartment.display.v1'
 export function frameTime(t,next,limit,refresh=0){
  if(!limit||!next)return t
  const step=1000/limit
- if(t<next-Math.min(4,step*.4))return null
+ // Pick the nearest refresh. A fixed 4 ms window skips valid slots at 90 Hz / 75 FPS.
+ const early=refresh>0?refresh*.5:4
+ if(t<next-Math.min(early,step*.48))return null
  const error=t-next
  if(error>=step*.48)return t
  // Lock gently to near-integer refresh ratios (e.g. 59.94 Hz / 30 FPS).
  // Keep a fractional deadline for displays such as 144 Hz.
  const ticks=refresh>0?Math.round(step/refresh):0
- if(ticks>0&&ticks<=8&&Math.abs(step-ticks*refresh)<.5&&Math.abs(error)<2)
+ if(ticks>0&&ticks<=8&&Math.abs(step-ticks*refresh)<Math.min(.5,step*.03)&&Math.abs(error)<2)
    return next+Math.max(-.1,Math.min(.1,error*.08))
  return next
 }

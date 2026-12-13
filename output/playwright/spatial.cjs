@@ -6,7 +6,7 @@ const maps=Object.fromEntries(fs.readdirSync('src/maps').map(n=>{
 }))
 const code=esbuild.buildSync({
   stdin:{contents:fs.readFileSync('src/app.js','utf8')+
-    '\nObject.assign(window,{renderer,mirrors,getBuffer:()=>buffer,pass,burners,drawScene,invalidate:()=>dirty=true,space,rooms,passages,animateTo,sequenceItems,sample,duration,moveLeaf,enter,devices,hit,toggle,instruction,entryDoors,getPose:()=>pose,getSound:()=>sound})',
+    '\nObject.assign(window,{renderer,mirrors,getBuffer:()=>buffer,pass,burners,drawScene,invalidate:()=>dirty=true,space,rooms,passages,animateTo,sequenceItems,sequence,present,sample,duration,moveLeaf,enter,devices,hit,toggle,instruction,entryDoors,getPose:()=>pose,getSound:()=>sound})',
     resolveDir:require('path').resolve('src')},
   bundle:true,format:'esm',target:'es2022',define:{__RESIDENCE_MAPS__:JSON.stringify(maps)},write:false
 }).outputFiles[0].text
@@ -206,7 +206,66 @@ const code=esbuild.buildSync({
       check(cutoffs[0]<1100&&cutoffs[2]>12000,'Door filtering '+cutoffs)
       const tails=rooms.map((_,i)=>audio.reverb.impulse(i).duration)
       check(tails[8]>tails[4]*2&&tails[4]>tails[10],'Incorrect room tails')
-      return {programs,pickMs,reachable:rooms.length,obstacles:space.solids.length,ratio,left,right,levels,cutoffs,tails}
+      // Check the effects bus after spatialisation, independently of the score.
+      tap.on=false;audio.mix(false)
+      const click=selector=>document.querySelector(selector).click()
+      click('#kitchen')
+      enter(2,1)
+      const events=[],mechanical=audio.mechanical.bind(audio)
+      audio.mechanical=(item,stop,seconds)=>{
+        events.push({item,stop,v:item.v})
+        mechanical(item,stop,seconds)
+      }
+      const wait=ms=>new Promise(done=>setTimeout(done,ms))
+      await wait(520)
+      const levelsDB=[]
+      async function operate(selector,item,target){
+        events.length=0
+        click(selector)
+        let peak=0
+        for(let i=0;i<120;i++){
+          await wait(25)
+          peak=Math.max(peak,...channels.map(rms))
+          if(events.some(e=>e.stop))break
+        }
+        await wait(170)
+        const [start,end]=events
+        check(events.length===2&&start.item===item&&!start.stop&&end.item===item&&end.stop&&end.v===target,
+          selector+' missing or duplicate movement/stop at '+target)
+        const db=Math.round(20*Math.log10(peak))
+        check(db>-42,selector+' too quiet at '+db+' dB')
+        levelsDB.push(db)
+      }
+      click('#passages')
+      for(const v of [.5,0,.5,1])await operate('[data-toggle="7"]',kitchen,v)
+      click('#kitchen')
+      for(const [selector,id] of [['[data-toggle="3"]',3],['[data-door="0"]',4],['[data-door="13"]',17],['[data-all]',4]]){
+        for(const v of [1,0])await operate(selector==='[data-all]'?'[data-all="'+v+'"]':selector,sequenceItems[id],v)
+      }
+      // Sample across each cue synchronously so low GPU frame rates cannot skip a boundary.
+      click('#demo')
+      let checks=0
+      function cue(item,time,length,target){
+        events.length=0
+        present(time-.03,true)
+        check(!events.length&&!audio.playingDoors.size,'Unexpected sound while seeking')
+        present(time+.03)
+        present(time+length+.03)
+        const hits=events.filter(e=>e.item===item)
+        check(hits.length===2&&!hits[0].stop&&hits[1].stop&&hits[1].v===target,item.label+' missing demo cue at '+time)
+        checks++
+      }
+      for(const s of sequence){
+        for(const [id,on,length] of s.doors||[])if(id===7)cue(kitchen,s.start+on,length,1)
+        for(const [id,on,off] of s.actions||[])if(id>=3){
+          cue(sequenceItems[id],s.start+on,.73,1)
+          cue(sequenceItems[id],s.start+off,.73,0)
+        }
+      }
+      check(checks>=9,'Missing kitchen scenes')
+      click('#exitDemo')
+      check(!audio.playingDoors.size,'Leftover sounds after exit')
+      return {levelsDB,checks,programs,pickMs,reachable:rooms.length,obstacles:space.solids.length,ratio,left,right,levels,cutoffs,tails}
     }))
   }finally{await br.close()}
 })()

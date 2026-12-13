@@ -84,3 +84,8 @@ npm run build
 项目原创内容采用 [CC BY-SA 4.0 · 署名—相同方式共享 4.0 国际版](https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hans)，完整条款见 [LICENSE](LICENSE)。分享或改编时请保留署名和协议链接，注明修改，并按相同方式共享改编作品。
 
 第三方内容沿用各自的权利与许可。原始提示词和户型图的权利归各自权利人所有。材质与窗景来自 [Poly Haven](https://polyhaven.com/license)（CC0），[Three.js](https://github.com/mrdoob/three.js/blob/r180/LICENSE) 使用 MIT 许可，离线网页已保留其许可声明。
+
+## 项目仓库
+
+- [https://github.com/shines77/3d-floorplan-astra-6.3](https://github.com/shines77/3d-floorplan-astra-6.3)
+- [https://gitee.com/shines77/3d-floorplan-astra-6.3](https://gitee.com/shines77/3d-floorplan-astra-6.3)

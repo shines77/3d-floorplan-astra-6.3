@@ -6,7 +6,7 @@ const maps=Object.fromEntries(fs.readdirSync('src/maps').map(n=>{
 }))
 const code=esbuild.buildSync({
   stdin:{contents:fs.readFileSync('src/app.js','utf8')+
-    '\nObject.assign(window,{space,rooms,passages,moveLeaf,enter,devices,hit,toggle,instruction,entryDoors,getPose:()=>pose,getSound:()=>sound})',
+    '\nObject.assign(window,{space,rooms,passages,animateTo,sequenceItems,sample,duration,moveLeaf,enter,devices,hit,toggle,instruction,entryDoors,getPose:()=>pose,getSound:()=>sound})',
     resolveDir:require('path').resolve('src')},
   bundle:true,define:{__RESIDENCE_MAPS__:JSON.stringify(maps)},write:false
 }).outputFiles[0].text
@@ -19,6 +19,24 @@ const code=esbuild.buildSync({
       .replace('@plan',fs.readFileSync('src/plan.jpg').toString('base64'))
       .replace('@script',()=>code.replace(/<\/script/gi,'<\\/script')))
     await p.waitForSelector('#loading',{state:'hidden'})
+    // Test both frames and half frames against the same geometry used by free walking.
+    console.log(await p.evaluate(()=>{
+      const last=new Map()
+      function sync(item,v){
+        if(last.get(item)!==v){animateTo(item,v);last.set(item,v)}
+      }
+      let tested=0
+      for(let i=0;i<duration*60;i++){
+        const {stage,pose,openings,levels}=sample(i/60)
+        if(stage.wide)continue
+        passages.forEach((item,j)=>sync(item,openings.get(j)||0))
+        sequenceItems.forEach((item,j)=>sync(item,levels.get(j)?.v||0))
+        if(!space.free(pose.x,pose.z))throw Error('Blocked tour at '+i/60+' s in '+stage.name)
+        tested++
+      }
+      for(const item of last.keys())animateTo(item,item.v)
+      return {tourPositions:tested}
+    }))
     await p.mouse.click(40,32)
     console.log(await p.evaluate(async()=>{
       const check=(ok,info)=>{if(!ok)throw Error(info)}

@@ -15,11 +15,27 @@ await p.addInitScript(()=>{
  return connect.call(this,to,...args)
  }
 })
-const wait=ms=>p.waitForTimeout(ms),shot=async n=>{await wait(650);await p.screenshot({path:__dirname+'/'+n+'.jpg',quality:94})}
+const wait=ms=>p.waitForTimeout(ms),shot=async n=>{await p.mouse.move(15,18);await wait(900);await p.screenshot({path:__dirname+'/'+n+'.jpg',quality:94})}
 const click=s=>p.locator(s).click({timeout:6000}),audio=()=>p.evaluate(()=>{let x=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(x);return Math.max(...x.map(Math.abs))})
 await p.goto(pathToFileURL(path.resolve('index.html')).href)
-assert.equal(await p.locator('#loading').isVisible(),false)
+await p.locator('#loading').waitFor({state:'hidden',timeout:30000})
 await shot('overview')
+// Exercise shallow orbits past the low wall returns, then compare the settled image.
+await p.mouse.move(460,430);await p.mouse.down()
+await p.mouse.move(570,310,{steps:5});await p.mouse.up();await p.mouse.move(30,460)
+await wait(1250)
+const area={x:165,y:410,width:735,height:212}
+const lowAngle=await p.screenshot({clip:area})
+await p.mouse.move(570,310);await p.mouse.down()
+await p.mouse.move(575,310);await p.mouse.move(570,310);await p.mouse.up()
+await p.mouse.move(30,460);await wait(1250)
+assert(lowAngle.equals(await p.screenshot({clip:area})),'Wall base differs after an orbit returning to the same pose')
+console.log('Low-angle orbit settled consistently')
+await click('#home');await wait(1200)
+for(let [id,name] of [[0,'living'],[1,'dining'],[4,'bedroom'],[8,'bathroom']]){
+ await click('[data-room="'+id+'"]');await shot(name)
+}
+await click('#home')
 await click('#night')
 await shot('evening')
 await click('[data-all="0"]')
@@ -61,6 +77,8 @@ await click('[data-all="1"]');assert.equal(await p.locator('[data-door].on').cou
 await click('#home');await click('#ref');assert(await p.locator('#blueprint').evaluate(el=>el.naturalWidth>0));await click('#close')
 await click('#plan');await click('#walk')
 const heading=()=>p.locator('#compass').evaluate(el=>parseFloat(el.style.transform.slice(7)))
+// The click updates the mode immediately. The compass changes on the next rendered frame.
+await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
 const before=await heading()
 await p.mouse.move(500,380);await p.mouse.down()
 await p.mouse.move(612,380,{steps:4});await wait(650)

@@ -1,23 +1,24 @@
 import {cabinetTravel} from './door-audio.mjs'
 
 // Local seconds, x, z, compass heading, downward tilt, eye height, vertical FOV.
-// Travel time excludes the final pan and the still frame. A null heading
-// joins directly to the next shot. 'moving' finishes the pan on arrival.
+// A numeric heading adds a stationary pan. A null heading joins immediately,
+// while options.joins can also connect the next shot after a pan and hold.
 function room(name,zone,travel,path,arrival,heading,options={}){
  const keys=[...path,[travel,...arrival]]
- const joins=heading===null,hold=options.hold??.8
- const movingPan=heading==='moving'
- if(!joins&&!movingPan){
+ const joins=heading===null||options.joins===true,hold=options.hold??.8
+ const movingPan=heading==='moving',pan=typeof heading==='number'
+ if(pan){
    const [x,z,,tilt,y,fov]=arrival
    keys.push([travel+2,x,z,heading,tilt,y,fov])
  }
  const seconds=keys.at(-1)[0]+hold
- return {name,zone,seconds,keys,joins,movingPan,hold,...options}
+ return {name,zone,seconds,keys,joins,movingPan,pan,hold,...options}
 }
 const wide=(name,seconds,kind,night=false)=>({name,seconds,wide:kind,night})
 export const lightOrder=[0,1,4,5,6,2,3,7,8,9,10,11]
 const lampTime=k=>(8+5*k)/6
 const orbitDuration=lampTime(11)+3
+const sinkApproach=2.2
 export const sequence=[
  wide('尊崇大三居',8,'intro'),
  room('玄关',3,6.55,[
@@ -33,10 +34,10 @@ export const sequence=[
  room('厨房',2,5.25,[
    [.95,8.44,3.32,5,9,1.51,59],[2.15,8.49,2.34,27,8,1.53,60],
    [3.79,8.95,1.76,74,11,1.5,61]
- ],[9.43,2.17,58,12,1.5,60],36,{doors:[[7,1.05,1.12]]}),
- room('厨房 · 水龙头',2,2.5,[
-   [0,9.74,1.96,20,18,1.58,52]
- ],[10.12,1.85,6,21,1.54,50],-5,{actions:[[0,.84,3.62]]}),
+ ],[9.43,2.17,58,12,1.5,60],36,{joins:true,doors:[[7,1.05,1.12]]}),
+ room('厨房 · 水龙头',2,sinkApproach+2.5,[
+   [sinkApproach,9.74,1.96,20,18,1.58,52]
+ ],[10.12,1.85,6,21,1.54,50],-5,{actions:[[0,sinkApproach+.84,sinkApproach+3.62]]}),
  room('厨房 · 双燃气灶',2,3.5,[
    [0,9.64,1.32,106,20,1.61,48]
  ],[9.82,1.85,86,23,1.64,47],78,{actions:[[1,.86,3.87],[2,1.55,4.66]]}),

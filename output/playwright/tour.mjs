@@ -101,7 +101,21 @@ for(let k=1;k<middle*fps;k++){
 for(const [k,value] of Object.entries(sample(middle).pose))assert(Math.abs(value-sample(finish.start).pose[k])<1e-9,k)
 const shots=sequence.filter(s=>!s.wide)
 assert.equal(shots.length,20)
-assert.equal(shots.filter(s=>s.continuous).length,3)
+assert.equal(shots.filter(s=>s.continuous).length,4)
+const sink=shots.find(s=>s.actions?.some(([id])=>id===0))
+assert(sink.continuous)
+const approach=sink.keys[1][0]
+assert(approach>=2&&sink.actions[0][1]>approach)
+let lastSink=sample(sink.start).pose
+for(let i=1;i<=Math.round(approach*fps);i++){
+ const {pose:p,levels}=sample(sink.start+i/fps)
+ assert(p.x>lastSink.x&&p.z<lastSink.z&&p.yaw<lastSink.yaw&&p.fov<lastSink.fov)
+ assert(Math.hypot(p.x-lastSink.x,p.y-lastSink.y,p.z-lastSink.z)*fps<.4)
+ assert((lastSink.yaw-p.yaw)*fps<.3)
+ assert.equal(levels.get(0).v,0)
+ lastSink=p
+}
+assert.equal(sample(sink.start+sink.actions[0][1]+.3).levels.get(0).v,1)
 for(const s of shots){
  const start=sample(s.start)
  if(s.continuous){
@@ -125,8 +139,8 @@ for(const s of shots){
    const p=sample(stop+frame/fps)
    for(const k of ['pose','sceneTime','tvTime','openings','levels','lights'])assert.deepEqual(p[k],still[k],s.name+' hold '+k)
  }
- const arrival=s.joins||s.movingPan?stop:stop-2
- if(!s.joins&&!s.movingPan){
+ const arrival=s.pan?stop-2:stop
+ if(s.pan){
    const tripod=sample(arrival).pose
    const sign=Math.sign(still.pose.yaw-tripod.yaw)
    let yaw=tripod.yaw

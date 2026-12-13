@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
-import {sequence,duration,sample,lightOrder,fps} from '../../src/tour.mjs'
+import {fps} from '../../tools/export-paths.mjs'
+import {sequence,duration,sample,lightOrder} from '../../src/tour.mjs'
 import {PointerMotion} from '../../src/motion.mjs'
 import {frameTime} from '../../src/graphics.mjs'
 import {Transport} from '../../src/music.mjs'
@@ -57,7 +58,7 @@ assert(Math.abs(clock.position(base+1000/30)-clock.position(base)-1/30)<.00001)
 assert(duration>=90&&duration<=150)
 assert.equal(new Set(sequence.filter(s=>!s.wide&&!s.night).map(s=>s.zone)).size,12)
 const [orbit,sun,finish,plan]=sequence.slice(-4)
-assert.equal(fps,30)
+assert.equal(fps,60)
 assert.equal(plan.wide,'plan')
 assert.equal(orbit.seconds-3,10.5)
 const middle=sequence[0].seconds/2
@@ -197,7 +198,7 @@ try{
  await click('#tourGraphics')
  assert.equal(await p.inputValue('#rate'),'30')
  await p.selectOption('#rate','165')
- await p.selectOption('#rate','0')
+ await p.selectOption('#rate','60')
  await click('#closeSettings')
  await click('#tourFull');await waitFull(false)
  assert(await p.locator('#player').isVisible())
@@ -213,7 +214,7 @@ try{
  }
  // Compare individual frames through the exporter path without encoding a video.
  assert(await p.locator('#seek').isVisible())
- const overlays=await p.evaluate(fps=>{
+ function inspectOverlays(fps){
    const film=document.getElementById('film'),seek=document.getElementById('seek')
    const c=film.getContext('2d'),draw=c.fillText,labels=[]
    c.fillText=function(text,...args){labels.push(text);draw.call(this,text,...args)}
@@ -230,10 +231,18 @@ try{
      film.dataset.debugFrame='1'
      return [web,release,inspect(fps*4),inspect(fps*4+1)]
    }finally{delete film.dataset.exportFps;delete film.dataset.debugFrame;delete c.fillText}
- },fps)
- assert.deepEqual(overlays[0],{labels:[],line:false})
- assert.deepEqual(overlays[1],{labels:[fps.toFixed(1)+' FPS'],line:true})
- for(const i of [1,2])assert.deepEqual(overlays[i+1],{labels:[fps.toFixed(1)+' FPS','#'+String(fps*4+i).padStart(4,'0')],line:true})
+ }
+ for(const outputRate of [30,fps]){
+   const overlays=await p.evaluate(inspectOverlays,outputRate)
+   assert.equal(await p.inputValue('#rate'),'60')
+   const badge=outputRate.toFixed(1)+' FPS'
+   assert.deepEqual(overlays[0],{labels:[],line:false})
+   assert.deepEqual(overlays[1],{labels:[badge],line:true})
+   for(const i of [1,2])assert.deepEqual(overlays[i+1],{labels:[badge,'#'+String(outputRate*4+i).padStart(4,'0')],line:true})
+ }
+ await click('#tourGraphics')
+ await p.selectOption('#rate','0')
+ await click('#closeSettings')
  const stove=sequence.find(s=>s.actions?.some(([id])=>id===1)).start+2.8
  await seek(stove)
  await p.screenshot({path:'output/playwright/demo.jpg',quality:93})

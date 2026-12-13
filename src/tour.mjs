@@ -2,9 +2,9 @@
 const pan=(name,zone,seconds,x,z,from,to,tilt,y,fov,options={})=>
  ({name,zone,seconds,x,z,from,to,tilt,y,fov,...options})
 const wide=(name,seconds,kind,night=false)=>({name,seconds,wide:kind,night})
-export const fps=30
 export const lightOrder=[0,1,4,5,6,2,3,7,8,9,10,11]
-const lampTime=k=>(40+25*k)/fps
+// Cue times in seconds, independent of display refresh and video sampling.
+const lampTime=k=>(8+5*k)/6
 const orbitDuration=lampTime(11)+3
 export const sequence=[
  wide('尊崇大三居',8,'intro'),

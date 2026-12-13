@@ -3,8 +3,8 @@ import {chromium} from 'playwright'
 import {mkdirSync,openSync,writeSync,closeSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
-import {videoPath} from './export-paths.mjs'
-import {duration,fps} from '../src/tour.mjs'
+import {videoPath,fps} from './export-paths.mjs'
+import {duration} from '../src/tour.mjs'
 mkdirSync('.cache',{recursive:true})
 const frames=Math.round(duration*fps)
 const browser=await chromium.launch({channel:'msedge',args:['--enable-gpu','--use-angle=d3d11','--ignore-gpu-blocklist','--disable-background-timer-throttling']})
@@ -16,12 +16,20 @@ try{
  await page.exposeFunction('savePacket',base64=>writeSync(fd,Buffer.from(base64,'base64')))
  await page.goto(pathToFileURL(resolve('dist/index.html')).href)
  await page.waitForSelector('#loading',{state:'hidden'})
+ // Select the quality preset in this isolated context only. Never change #rate.
+ await page.click('#graphics')
+ await page.locator('[data-tier]').filter({hasText:'极致'}).click()
+ const preset=await page.innerText('[data-tier][aria-pressed=true]')
+ if(preset!=='极致'||await page.getAttribute('html','lang')!=='zh-CN')throw Error('Expected Chinese Ultra preset')
+ console.log(preset,await page.innerText('#appliedAA'),await page.innerText('#appliedFilter'),fps+' FPS')
+ await page.click('#closeSettings')
  await page.click('#demo')
  await page.click('#pauseDemo')
  await page.evaluate(async({fps,frames})=>{
    const film=document.querySelector('#film'),seek=document.querySelector('#seek')
+   delete film.dataset.debugFrame
    film.dataset.exportFps=String(fps)
-   const config={codec:'avc1.640028',width:1920,height:1080,bitrate:32000000,
+   const config={codec:'avc1.64002a',width:1920,height:1080,bitrate:54000000,
      framerate:fps,avc:{format:'annexb'},latencyMode:'realtime'}
    if(film.width!==1920||film.height!==1080||!(await VideoEncoder.isConfigSupported(config)).supported)
      throw Error('1080p AVC encoder unavailable')

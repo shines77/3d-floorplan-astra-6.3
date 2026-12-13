@@ -59,7 +59,18 @@ nav,.tools{padding:6px;border-radius:32px;gap:3px}nav button{height:42px;padding
 @media(max-width:820px),(max-height:570px){
 body{--pad:13px;--panel:0px}header{top:13px}.brand{gap:7px}h1{font-size:18px}.meta{font-size:10px;gap:5px}.logo{width:34px;height:34px}.top{gap:6px}.round{width:36px;height:36px}.buttons{padding:3px}.buttons button{padding:0;width:31px;height:29px;font-size:0;gap:0}.buttons svg{width:16px}#panel{width:236px;top:68px;transform:none;max-height:calc(100dvh - 143px);padding:12px 16px}.row{height:35px}#bottom{bottom:14px;left:50%}nav,.tools{padding:4px}nav button{font-size:12px;gap:4px;height:36px;padding:0 10px}.tools button{height:36px}#expand{top:70px}.compass{bottom:82px;width:39px;height:39px}.compass svg{width:27px}.hints,.walk .hints{top:76px;font-size:10px;gap:7px}.walk .brand{padding:5px 8px}#toast{top:auto;bottom:79px}}
 @media(max-width:560px){.tools{position:absolute;right:0;bottom:55px;flex-direction:column}.tools i,.hints span:nth-child(n+3){display:none}nav button{flex-direction:column;gap:2px;height:49px;width:65px;font-size:10px}nav{border-radius:32px}.meta{letter-spacing:0}.logo{display:none}.hints{max-width:75vw}.hints svg{width:12px}#panel{max-height:calc(100dvh - 152px);z-index:3}#toast{max-width:72vw;white-space:normal;text-align:center}}
-@media(max-width:820px),(max-height:570px){body:not(.collapsed) .hints,body:not(.collapsed) .tools{display:none}}@media(max-width:380px){.walk .brand{padding:3px 5px}.top{gap:3px}.meta{font-size:9px}.buttons button{width:26px}.round{width:31px;height:31px}.walk h1{font-size:16px}}</style></head>
+@media(max-width:820px),(max-height:570px){body:not(.collapsed) .hints,body:not(.collapsed) .tools{display:none}}@media(max-width:380px){.walk .brand{padding:3px 5px}.top{gap:3px}.meta{font-size:9px}.buttons button{width:26px}.round{width:31px;height:31px}.walk h1{font-size:16px}}#aim,#aimText,#controlHelp{position:fixed;left:50%;pointer-events:none;display:none;transform:translate(-50%,-50%)}
+#aim{top:50%;border-radius:50%;width:7px;height:7px;border:1.5px solid #fff;background:#ffb35d;box-shadow:0 0 3px 1px #182127ba}
+#aim.hot{width:14px;height:14px;background:#ffb35d66}
+#aimText,#controlHelp{top:calc(50% + 40px);white-space:nowrap;padding:7px 15px;background:#1c2324cf;color:white;font-size:13px;border-radius:20px}
+#controlHelp{top:auto;bottom:12px;font-size:12px;padding:10px 19px;letter-spacing:.35px}
+body.locked #aim,body.locked #controlHelp,body.locked #aimText:not(:empty){display:block}
+body.locked header,body.locked #panel,body.locked #expand,body.locked #bottom,body.locked #hints,body.locked #tip{display:none}
+body.locked .compass{background:#ffffffaa;color:#292f30}
+#resume{display:none;font-size:13px;color:var(--ink);background:var(--paper);border-radius:25px;gap:6px;position:fixed;top:calc(3.5vh + 138px);left:var(--pad);padding:9px 15px}
+@media(pointer:fine){body.walk:not(.locked) #resume{display:flex}}
+@media(max-width:820px),(max-height:570px){#resume{top:120px}body:not(.collapsed) #resume{display:none}}
+</style></head>
 <body><canvas id="view" tabindex="0" aria-label="三维住宅"></canvas>
 <header><div class="brand"><svg class="logo" viewBox="0 0 48 48"><path d="M4 16 24 5l20 11v19L24 46 4 35Z" stroke="none" fill="#303635"/><path d="m4 16 20 11 20-11-20-11Z" stroke="none" fill="#e69a50"/><path d="m12 20 12-6.5L36 20m-12 7v19m-12-25v9l12 6.5 12-6.5v-9" stroke="#fff" stroke-width="2.2"/></svg><div><h1>尊崇大三居</h1><div class="meta">154.8 m²<i></i>3室2厅2卫<i></i>现代风格</div></div></div>
 <div class="top"><div class="buttons layer"><button id="day" class="active" data-i="sun">日景</button><button id="night" data-i="moon">夜景</button></div>
@@ -71,9 +82,10 @@ body{--pad:13px;--panel:0px}header{top:13px}.brand{gap:7px}h1{font-size:18px}.me
 <button id="expand" class="layer round" data-i="sliders" title="智能家居" hidden></button>
 <div id="bottom"><nav class="layer"><button id="home" data-i="cube" class="active">全屋</button><button id="plan" data-i="plan">俯视</button><button id="walk" data-i="walk">漫游</button><button id="ref" data-i="image">原图</button></nav>
 <div class="tools layer"><button id="minus" data-i="minus" title="缩小"></button><button id="plus" data-i="plus" title="放大"></button><i></i><button id="reset" data-i="reset" title="复位视角"></button></div></div>
+<div id="aim"></div><div id="aimText"></div><div id="controlHelp">移动鼠标环视　·　WASD 行走　·　左键 / E 互动　·　Esc 释放鼠标</div>
+<button class="layer" id="resume" data-i="mouse">锁定鼠标</button>
 <div id="toast" role="status" hidden></div><div id="tip" hidden></div>
 <div id="overlay" hidden><img id="blueprint" alt="尊崇大三居户型平面图" src="data:image/jpeg;base64,@plan"><button id="close" class="layer round" data-i="close" title="关闭原图"></button></div>
 <div id="loading">正在布置空间…</div>
 <!-- @license -->
 <script>window.onerror=function(msg){document.getElementById('loading').textContent='载入失败，请使用支持 WebGL 2 的浏览器。'+msg}</script><script>@script</script></body></html>
-

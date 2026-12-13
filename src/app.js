@@ -1105,11 +1105,19 @@ function configureLight(){
 }
 $('day').onclick=()=>environment(false);$('night').onclick=()=>environment(true)
 let W,Ht,vw,split=0,pose={},goal={},smooth=false,last=performance.now()
+function locked(){return document.pointerLockElement===view}
+function walkFov(base){
+ // Cap horizontal coverage on widescreens, but leave enough vertical room on phones.
+ const aspect=vw/Ht
+ const target=base+(aspect<1?10*(1-aspect):0)
+ return Math.min(target,360/pi*Math.atan(Math.tan(42*pi/180)/aspect))
+}
 function layout(refit=true){
  W=innerWidth;Ht=innerHeight
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.75,Math.sqrt(3200000/(W*Ht))));renderer.setSize(W,Ht,false)
  split=(collapsed||compact.matches)?0:$('panel').getBoundingClientRect().width+parseFloat(getComputedStyle(document.body).getPropertyValue('--pad'))||0
  if(!collapsed&&!compact.matches)split=W-$('panel').getBoundingClientRect().left
+ if(locked())split=0
  vw=W-split;camera.aspect=W/Ht
  if(refit&&mode!=='walk')overview(mode)
  dirty=true
@@ -1132,6 +1140,7 @@ function setPose(v,instant=false){
  goal={...v};dirty=true
 }
 function overview(id='home'){
+ if(locked())document.exitPointerLock()
  const plan=id==='plan',prev=mode
  mode=id
  let fov=plan?4.5:23,pitch=plan?pi/2-.0001:1.033,yaw=plan?0:-.225
@@ -1142,16 +1151,15 @@ function overview(id='home'){
 function enter(i,side=0){
  room=i;angle=side
  const r=rooms[i]
- let {cx:x,cz:z,tx,tz}=r,y=1.544,pitch=.242,fov=71
+ let {cx:x,cz:z,tx,tz}=r,y=1.58,pitch=.164,fov=53
  if(i===2){
  ;[x,z,tx,tz,y,pitch,fov]=[
- [9.098,2.394,10.506,.819,1.59,.294,77],
- [9.937,1.516,10.186,.268,1.735,.644,65],
- [9.577,1.723,11.388,1.7,1.504,.32,72],
- [10.036,.988,9.74,2.912,1.392,.123,78]][side]
+ [9.08,2.323,10.506,.819,1.57,.239,60],
+ [9.937,1.74,10.186,.268,1.661,.544,54],
+ [9.425,1.723,11.388,1.7,1.544,.32,53],
+ [10.036,.988,9.74,2.912,1.392,.174,60]][side]
  }
- if(i===7||i===10||i===11)fov=81
- if(vw/Ht<.9)fov=88
+ if([7,8,9,10,11].includes(i))fov=57
  const yaw=Math.atan2(tx-x,z-tz)
  setPose({x,y,z,yaw,pitch,fov,r:0},true);mode='walk'
  if(compact.matches&&!collapsed)collapse(true)
@@ -1195,7 +1203,7 @@ $('content').onclick=e=>{
  if(side===1)goal.yaw=Math.atan2(center-goal.x,goal.z-.73)
  else if(side===2)goal.yaw=Math.atan2(10.95-goal.x,goal.z-center)
  else goal.yaw=Math.atan2(center-goal.x,goal.z-2.59)
- goal.pitch=i>=10?-.281:.529;goal.fov=78;smooth=true
+ goal.pitch=i>=10?-.281:.529;goal.fov=54;smooth=true
  toggle(cabinets[i]);return
  }
  if('all' in d){
@@ -1213,14 +1221,54 @@ $('lights').onclick=()=>{kitchen=false;displayMode();panel()}
 $('hide').onclick=()=>collapse(true);$('expand').onclick=()=>collapse(false)
 $('home').onclick=()=>{kitchen=false;overview()}
 $('plan').onclick=()=>{kitchen=false;overview('plan')}
-$('walk').onclick=()=>enter(kitchen?2:0)
+$('walk').onclick=()=>{
+ if(mode!=='walk')enter(kitchen?2:0)
+ captureMouse()
+}
+$('resume').onclick=()=>captureMouse()
 $('reset').onclick=reset
 $('ref').onclick=()=>{$('overlay').hidden=false;$('overlay').classList.remove('zoom')}
 $('overlay').onclick=e=>{if(e.target===$('blueprint'))$('overlay').classList.toggle('zoom');else $('overlay').hidden=true}
 const view=$('view'),keys={},pointers=new Map(),ray=new T.Raycaster()
 let drag=null,pinch=0
+function clearInput(){
+ drag=null;pointers.clear()
+ for(const k in keys)keys[k]=false
+}
+function captureMouse(){
+ if(mode!=='walk'||locked()||!matchMedia('(pointer:fine)').matches)return
+ const fallback=()=>toast('鼠标未锁定，可拖动环视，点击「锁定鼠标」重试')
+ if(!view.requestPointerLock){fallback();return}
+ try{
+ view.focus({preventScroll:true})
+ view.requestPointerLock()?.catch(fallback)
+ }catch{fallback()}
+}
+document.addEventListener('pointerlockchange',()=>{
+ clearInput()
+ if(locked()&&mode!=='walk'){document.exitPointerLock();return}
+ document.body.classList.toggle('locked',locked())
+ $('aimText').textContent=''
+ $('tip').hidden=true
+ layout(false)
+})
+document.addEventListener('pointerlockerror',()=>toast('未能锁定鼠标，可继续拖动环视'))
+document.addEventListener('mousemove',e=>{
+ if(!locked()||mode!=='walk')return
+ const scale=.00248*goal.fov/53
+ goal.yaw+=e.movementX*scale
+ goal.pitch=clamp(goal.pitch+e.movementY*scale,-1.45,1.45)
+ smooth=dirty=true
+})
+function useCenter(){
+ const it=hit(W/2,Ht/2)
+ if(it)toggle(it)
+}
+document.addEventListener('mousedown',e=>{
+ if(locked()&&e.button===0)useCenter()
+})
 function zoom(s){
- if(mode==='walk')goal.fov=clamp(goal.fov*s,32,98)
+ if(mode==='walk')goal.fov=clamp(goal.fov*s,27,68)
  else goal.r=clamp(goal.r*s,3.4/Math.tan(goal.fov*pi/360)*.5,155/Math.tan(goal.fov*pi/360)*.62)
  smooth=dirty=true
 }
@@ -1252,19 +1300,21 @@ function hover(e){
 }
 function distance(){let [a,b]=[...pointers.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
 view.onpointerdown=e=>{
+ if(locked())return
  view.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
  drag={x:e.clientX,y:e.clientY,pan:e.button!==0||e.shiftKey,dist:0}
  if(pointers.size>1){pinch=distance();drag.dist=20}
  $('tip').hidden=true
 }
 view.onpointermove=e=>{
+ if(locked())return
  if(!drag||!pointers.has(e.pointerId)){hover(e);return}
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
  if(pointers.size>1){let d=distance();if(d>4&&pinch>4)zoom(pinch/d);pinch=d;return}
  let dx=e.clientX-drag.x,dy=e.clientY-drag.y
  drag.dist+=Math.hypot(dx,dy);drag.x=e.clientX;drag.y=e.clientY
  if(mode==='walk'){
- goal.yaw+=dx*(e.pointerType==='mouse'?.0043:-.0043);goal.pitch=clamp(goal.pitch+dy*.0043,-1.34,1.45)
+ goal.yaw+=dx*(e.pointerType==='mouse'?.0036:-.0036);goal.pitch=clamp(goal.pitch+dy*.0043,-1.34,1.45)
  }else if(drag.pan||mode==='plan'){
  let f=goal.r*2*Math.tan(goal.fov*pi/360)/Ht
  goal.x-=f*(dx*cos(goal.yaw)-dy*sin(goal.yaw));goal.z-=f*(dy*cos(goal.yaw)+dx*sin(goal.yaw))
@@ -1274,22 +1324,31 @@ view.onpointermove=e=>{
  smooth=dirty=true
 }
 view.onpointerup=e=>{
+ if(locked())return
  pointers.delete(e.pointerId)
  if(drag&&drag.dist<5&&!drag.pan){
  let it=hit(e.clientX,e.clientY)
  if(it)toggle(it)
- else if(mode!=='walk'){let i=locate(e.clientX,e.clientY);if(i>=0){kitchen=i===2;enter(i)}}
+ else if(mode!=='walk'){let i=locate(e.clientX,e.clientY);if(i>=0){kitchen=i===2;enter(i);if(e.pointerType==='mouse')captureMouse()}}
  else if(e.pointerType==='touch')step(.32,0)
+ else if(e.pointerType==='mouse')captureMouse()
  }
  drag=null;pointers.clear()
 }
 view.onpointercancel=()=>{drag=null;pointers.clear()};view.onpointerleave=()=>$('tip').hidden=true
 window.onkeydown=e=>{
+ if(e.code==='Escape'){
+ if(locked())document.exitPointerLock()
+ else if(!$('overlay').hidden)$('overlay').hidden=true
+ clearInput();return
+ }
+ if(!$('overlay').hidden)return
+ if(locked()&&e.code==='KeyE'&&!e.repeat)useCenter()
  keys[e.code]=true
- if(e.code==='Escape'){if(!$('overlay').hidden)$('overlay').hidden=true;else $('home').click()}
 }
 window.onkeyup=e=>keys[e.code]=false
-window.onblur=()=>{for(let k in keys)keys[k]=false}
+window.onblur=clearInput
+document.addEventListener('visibilitychange',clearInput)
 barriers.push([8.92,2.562,9.837,3.27],[10.936,.1,11.61,3.26],[8.948,.1,10.95,.712],[9.84,2.615,10.941,3.24],[3.684,5.56,3.908,8.412],[9.921,4.98,10.39,8.93])
 function step(f,s){
  let a=goal.yaw,x=goal.x+sin(a)*f+cos(a)*s,z=goal.z-cos(a)*f+sin(a)*s
@@ -1384,10 +1443,21 @@ function frame(t){
  let {x,y,z,pitch,yaw,r,fov}=pose,a=mode==='walk'?pi-yaw:yaw
  camera.position.set(x+r*sin(yaw)*cos(pitch),y+r*sin(pitch),z+r*cos(yaw)*cos(pitch))
  camera.rotation.set(-pitch,mode==='walk'?-yaw:yaw,0,'YXZ')
- camera.near=mode==="walk"?.055:Math.max(.16,r-14);camera.far=mode==="walk"?80:r+30;camera.fov=fov;camera.setViewOffset(W,Ht,split/2,mode==='walk'?0:compact.matches?3:27,W,Ht)
+ camera.near=mode==="walk"?.055:Math.max(.16,r-14);camera.far=mode==="walk"?80:r+30;if(mode==='walk'){
+ // In panel mode use the visible viewport as the centre of projection.
+ camera.fov=walkFov(fov)
+ camera.setViewOffset(vw,Ht,0,0,W,Ht)
+ }else{
+ camera.fov=fov;camera.setViewOffset(W,Ht,split/2,compact.matches?3:27,W,Ht)
+ }
  camera.updateProjectionMatrix()
  $('compass').style.transform='rotate('+((mode==='walk'?-yaw:yaw)*180/pi)+'deg)'
  renderFrame()
+ if(locked()){
+ const item=hit(W/2,Ht/2)
+ $('aim').classList.toggle('hot',!!item)
+ $('aimText').textContent=item?(item.on?'关闭':'开启')+item.label:''
+ }
 }
 window.onresize=()=>{if(compact.matches&&!collapsed)collapse(true);layout()}
 layout(false);environment(false);updateMap();collapse(collapsed);overview()

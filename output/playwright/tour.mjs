@@ -138,7 +138,18 @@ try{
  }
  await toggleFPS()
  await click('#graphics')
- assert.equal(await p.inputValue('#rate'),'60')
+ assert.equal(await p.inputValue('#rate'),'0')
+ assert.equal(await p.innerText('#rate option:checked'),'跟随屏幕')
+ assert.deepEqual(await p.locator('#rate option').allTextContents(),['跟随屏幕',...caps.map(n=>n+' FPS')])
+ for(const cap of caps){
+   await p.selectOption('#rate',String(cap))
+   assert.equal(await p.inputValue('#rate'),String(cap))
+ }
+ await p.reload()
+ await p.waitForSelector('#loading',{state:'hidden'})
+ await click('#graphics')
+ assert.equal(await p.inputValue('#rate'),'240')
+ await p.selectOption('#rate','0')
  assert.equal(await p.innerText('[data-tier][aria-pressed=true]'),'高级')
  for(const i of [0,1,3,2]){
    await p.locator('[data-tier]').nth(i).click()
@@ -184,7 +195,9 @@ try{
  await click('#tourFull');await waitFull(true)
  await toggleFPS()
  await click('#tourGraphics')
- await p.selectOption('#rate','60')
+ assert.equal(await p.inputValue('#rate'),'30')
+ await p.selectOption('#rate','165')
+ await p.selectOption('#rate','0')
  await click('#closeSettings')
  await click('#tourFull');await waitFull(false)
  assert(await p.locator('#player').isVisible())

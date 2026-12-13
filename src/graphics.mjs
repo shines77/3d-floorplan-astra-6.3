@@ -32,7 +32,7 @@ export function graphics(renderer,post,apply){
  const maxFilter=renderer.capabilities.getMaxAnisotropy()
  const panel=$('displaySettings'),fps=$('fps'),rate=$('rate'),aa=$('aa'),filter=$('filter')
  const presets=[...panel.querySelectorAll('[data-tier]')]
- const settings={tier:2,limit:60,visible:true,aa:'auto',filter:'auto'}
+ const settings={tier:2,limit:0,visible:true,aa:'auto',filter:'auto'}
  let next=0,previous=0,stamp=0,first=0,last=0,intervals=0,reportAt=0,wasPaused=false
  for(const n of [2,4,8])if(available.includes(n))aa.add(new Option('MSAA '+n+'×',n))
  if(!post){

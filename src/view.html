@@ -171,7 +171,8 @@ body #player #fps{top:5.9%;right:4.5%;left:auto;bottom:auto;transform:none}
 <div id="presets" role="group" aria-label="画质预设"><button data-tier>基础</button><button data-tier>中级</button><button data-tier>高级</button><button data-tier>极致</button></div>
 <label class="optionLine"><span>抗锯齿<small id="appliedAA"></small></span><select id="aa" aria-label="抗锯齿"><option value="auto">跟随画质</option><option value="0">关闭</option><option value="edge">边缘平滑</option></select></label>
 <label class="optionLine"><span>材质过滤<small id="appliedFilter"></small></span><select id="filter" aria-label="材质过滤"><option value="auto">跟随画质</option><option value="0">双线性</option><option value="1">三线性</option></select></label>
-<label class="optionLine">帧率上限<select id="rate"><option value="30">30 FPS</option><option value="60">60 FPS</option><option value="120">120 FPS</option><option value="0">跟随屏幕</option></select></label>
+<label class="optionLine">帧率上限<select id="rate"><option value="0" selected>跟随屏幕</option>
+<option value="30">30 FPS</option><option value="60">60 FPS</option><option value="75">75 FPS</option><option value="90">90 FPS</option><option value="120">120 FPS</option><option value="144">144 FPS</option><option value="165">165 FPS</option><option value="180">180 FPS</option><option value="240">240 FPS</option></select></label>
 <label class="optionLine"><span>显示 FPS<small>Ctrl + F　·　静止时按需绘制</small></span><input type="checkbox" id="showFPS"></label>
 <div class="settingFoot">WebGL 2　·　垂直同步由浏览器管理<br>如画面卡顿，可切换到 30 FPS 或降低画质。</div>
 </div></dialog>

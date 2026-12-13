@@ -201,21 +201,26 @@ function action(label,o,kind,anim){
 
 // Envelope and openings
 function floor(x,z,w,d,m){
- box(x,-.128,z,w,.22,d,0x887c6e,.017);box(x,-.019,z,w,.038,d,m)
+ // Stack the finish above the slab. A recessed edge keeps their fascias distinct.
+ box(x,-.135,z,w,.206,d,0x82796f,.009)
+ box(x,-.016,z,w-.012,.032,d-.012,m)
 }
-floor(7.2,4.65,14.42,9.32,tile)
-for(let [x,z,w,d,m] of [[1.8,1.65,3.6,3.3,plank],[1.8,7.04,3.6,4.52,plank],[12.43,6.31,3.98,5.98,plank],[13.05,1.66,2.7,3.32,slate],[1.14,4.46,2.28,2.32,slate],[10.26,1.66,2.85,3.32,tile]]){
- box(x,m===slate?.009:.004,z,w,.008,d,m)
+floor(7.2,4.65,14.4,9.3,tile)
+for(let [x,z,w,d,m] of [[1.8,1.65,3.6,3.3,plank],[1.8,7.46,3.6,3.68,plank],[2.94,5.225,1.32,.79,plank],[12.43,6.31,3.98,5.98,plank],[13.05,1.66,2.7,3.32,slate],[1.14,4.46,2.28,2.32,slate],[10.26,1.66,2.85,3.32,tile]]){
+ box(x,.005,z,w-.004,.01,d-.004,m)
 }
-floor(9.6,-.91,4.22,1.82,slate);floor(7.01,10.2,6.83,1.8,slate)
+floor(9.6,-.91,4.22,1.818,slate);floor(7.01,10.2,6.83,1.798,slate)
 const H=2.83,barriers=[]
 function partition(x1,z1,x2,z2,h=.95,t=.135){
  const l=Math.hypot(x2-x1,z2-z1)+.012,a=z1===z2?0:pi/2,x=(x1+x2)/2,z=(z1+z2)/2
  barriers.push([Math.min(x1,x2)-.1,Math.min(z1,z2)-.1,Math.max(x1,x2)+.1,Math.max(z1,z2)+.1])
  shadow(x,z,l,t+.04,a)
- for(let [p,y,hh,mm,dd] of [[base,h/2,h,wall,t],[high,(H+h)/2,H-h,wall,t],[cut,h+.016,.033,0x665e55,t+.012],[base,.052,.104,0xa39582,t+.024]]){
- box(x,y,z,l,hh,dd,mm,0,p).rotation.y=a
- }
+ // No coincident end caps at door openings or wall returns.
+ const plinth=.092
+ box(x,plinth/2-.003,z,l+.006,plinth+.006,t+.018,0x968779,.003).rotation.y=a
+ box(x,(h+plinth)/2,z,l,h-plinth,t,wall).rotation.y=a
+ box(x,(H+h)/2,z,l,H-h,t,wall,0,high).rotation.y=a
+ box(x,h+.016,z,l+.003,.032,t+.008,0x665e55,0,cut).rotation.y=a
 }
 const hz=(z,x,X,h,t)=>partition(x,z,X,z,h,t),vt=(x,z,Z,h,t)=>partition(x,z,x,Z,h,t)
 hz(0,-.08,.94,1.48,.18);hz(0,2.64,4.31,1.48,.18);hz(0,5.39,7.72,1.48,.18);hz(0,8.59,9.49,1.48,.18);hz(0,10.84,12.68,1.48,.18);hz(0,13.71,14.48,1.48,.18)
@@ -248,7 +253,7 @@ windowAt(5.56,9.3,2.4,0);windowAt(8.745,9.3,1.97,0)
 windowAt(7.01,11.05,6.83,.13,0,7,true)
 for(let x of [3.64,10.38])windowAt(x,10.18,1.74,.13,pi/2,2,true)
 for(let x of [1.715,12.7]){
- floor(x,9.635,2.11,.67,plank)
+ floor(x,9.635,2.11,.668,plank)
  box(x,.175,9.62,2.1,.35,.65,ash)
  box(x,.385,9.62,2.1,.083,.64,sand,.03)
  for(let i of [-1,1])vt(x+i*1.06,9.29,9.97,.61)
@@ -678,13 +683,14 @@ const fridge=action('冰箱门',fridgeBody,'fridge',v=>{fridgeDoor.rotation.y=1.
 const devices=[faucet,...burners,fridge]
 for(let root of [base,high,inside,cut,kTop])merge(root)
 const ground=new T.Mesh(new T.PlaneGeometry(160,160),new T.ShadowMaterial({opacity:.117}))
-ground.rotation.x=-pi/2;ground.position.y=-.267;scene.add(ground)
+ground.rotation.x=-pi/2;ground.position.y=-.28
+ground.material.depthWrite=false;ground.renderOrder=-2;scene.add(ground)
 const under=canvas(1024);under.clearRect(0,0,1024,1024)
 for(let [x,z,w,d] of [[7.2,4.65,14.4,9.3],[9.6,-.93,4.2,1.8],[7.01,10.2,6.83,1.8],[1.715,9.5,2.11,.8],[12.7,9.5,2.11,.8]]){
  paint(under,x,z,w,d,.256,'#39200769');paint(under,x,z,w,d,.065,'#281d1270')
 }
 let shade=new T.Mesh(new T.PlaneGeometry(16,16),new T.MeshBasicMaterial({map:tex(under,0),transparent:true,depthWrite:false}))
-shade.position.set(7.2,-.265,5);shade.rotation.x=-pi/2;scene.add(shade)
+shade.renderOrder=-1;shade.position.set(7.2,-.25,5);shade.rotation.x=-pi/2;scene.add(shade)
 
 const paths={
 sun:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
@@ -1068,7 +1074,7 @@ function frame(t){
  let {x,y,z,pitch,yaw,r,fov}=pose,a=mode==='walk'?pi-yaw:yaw
  camera.position.set(x+r*sin(yaw)*cos(pitch),y+r*sin(pitch),z+r*cos(yaw)*cos(pitch))
  camera.rotation.set(-pitch,mode==='walk'?-yaw:yaw,0,'YXZ')
- camera.near=mode==="walk"?.032:Math.max(.088,r-14);camera.far=Math.max(160,r+36);camera.fov=fov;camera.setViewOffset(W,Ht,split/2,mode==='walk'?0:compact.matches?3:27,W,Ht)
+ camera.near=mode==="walk"?.055:Math.max(.16,r-14);camera.far=mode==="walk"?80:r+30;camera.fov=fov;camera.setViewOffset(W,Ht,split/2,mode==='walk'?0:compact.matches?3:27,W,Ht)
  camera.updateProjectionMatrix()
  $('compass').style.transform='rotate('+((mode==='walk'?-yaw:yaw)*180/pi)+'deg)'
  renderFrame()

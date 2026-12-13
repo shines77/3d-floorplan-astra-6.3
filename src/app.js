@@ -1,4 +1,5 @@
 import * as T from "three"
+import {Reflector} from 'three/addons/objects/Reflector.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
@@ -19,7 +20,7 @@ const sun=new T.DirectionalLight(0xfff0da,1.7), sky=new T.HemisphereLight(0xfffc
 sun.position.set(1,15,14);sun.target.position.set(7,0,4)
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
 Object.assign(sun.shadow.camera,{left:-10,right:10,bottom:-10,top:10,near:1,far:38})
-sun.shadow.normalBias=.018;sun.shadow.bias=-.00018
+sun.shadow.normalBias=.009;sun.shadow.bias=-.000091
 scene.add(sun,sky,sun.target)
 function canvas(n=512){const c=document.createElement('canvas');c.width=c.height=n;return c.getContext('2d')}
 function tex(c,repeat=1,color=true){
@@ -79,7 +80,7 @@ function paint(c,x,z,w,d,blur,color,rot=0){
  c.filter='blur('+blur*k+'px)';c.fillStyle=color;c.fillRect(-w*k/2,-d*k/2,w*k,d*k);c.restore()
 }
 function shadow(x,z,w,d,rot=0){
- paint(ao,x,z,w,d,.185,'#27170653',rot);paint(ao,x,z,w*.97,d*.97,.047,'#180d007d',rot)
+ paint(ao,x,z,w,d,.185,'#27170653',rot);paint(ao,x,z,w*.97,d*.97,.06,'#180d008a',rot)
 }
 const rooms=[
 // Label, icon, light footprint, walk camera, target
@@ -118,24 +119,48 @@ function updateMap(){
  })
  zones.globalCompositeOperation='source-over';lighting.value.needsUpdate=true
 }
+// Approximate diffuse sky irradiance from each facade, in floor-plan coordinates.
+const daylight=canvas(512),skyMap={value:tex(daylight,0,false)}
+daylight.fillStyle='#000';daylight.fillRect(0,0,512,512)
+daylight.globalCompositeOperation='lighter'
+for(const [x,z,w,side] of [[1.71,9.45,2.21,1],[5.56,9.29,2.48,1],[8.75,9.29,2.12,1],[12.7,9.45,2.18,1],[1.79,0,1.7,-1],[10.16,0,1.6,-1],[13.2,0,1.22,-1],[9.58,-1.78,3.26,-1]]){
+ for(const [reach,blur,power] of [[5.5,1.12,63],[2.6,.73,110],[1.02,.42,126]]){
+ paint(daylight,x,z-side*reach*.44,w+blur,reach,blur,side>0?'rgb('+power+',0,0)':'rgb(0,'+power+',0)')
+ }
+}
+const daylightPower={value:0},indoor={value:0}
 const cache=new Map()
 function mat(color,map=null,roughness=.72,metalness=0){
  let m=new T.MeshStandardMaterial({color,map,roughness,metalness})
  m.onBeforeCompile=s=>{
- Object.assign(s.uniforms,{occlusion,lighting,lampPower})
+ Object.assign(s.uniforms,{occlusion,lighting,lampPower,skyMap,daylightPower,indoor})
  s.vertexShader='varying vec3 homePos;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n homePos=(modelMatrix*vec4(transformed,1.)).xyz;')
- s.fragmentShader='varying vec3 homePos; uniform sampler2D occlusion,lighting;uniform float lampPower;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+ s.fragmentShader='varying vec3 homePos; uniform sampler2D occlusion,lighting;uniform sampler2D skyMap;uniform float lampPower,daylightPower,indoor;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
  vec2 coord=(homePos.xz+vec2(.8,3.))/16.;coord.y=1.-coord.y;
  float contact=mix(texture2D(occlusion,coord).r,1.,smoothstep(.01,.48,homePos.y));
  vec3 lightField=texture2D(lighting,coord).rgb;
  float lit=lightField.r;
  vec3 wn=inverseTransformDirection(normal,viewMatrix);
- float k=.47+.4*max(wn.y,0.)+.18*wn.z;
- outgoingLight+=lit*lampPower*k*diffuseColor.rgb*vec3(1.,.705,.416);
- float wash=lightField.g*max(0.,1.-abs(homePos.y-1.136)*1.7);
- float lamp=lightField.b*max(0.,1.-abs(homePos.y-.82)*.913);
- outgoingLight+=lampPower*(wash*.74+lamp*1.32)*vec3(1.,.63,.292)*diffuseColor.rgb;
- outgoingLight*=contact;
+ vec3 P=homePos;
+ vec2 skyField=texture2D(skyMap,coord).rg;
+ float skylit=dot(skyField,vec2(.544+.422*wn.z,.544-.422*wn.z))+.19*max(0.,wn.y)*(skyField.r+skyField.g);
+ vec3 baseColor=diffuseColor.rgb*(1.-metalnessFactor*.86);
+ outgoingLight+=baseColor*skylit*daylightPower*vec3(.8,.917,1.);
+ // Concentrate warm direct light on upward-facing surfaces. Fade near the ceiling.
+ float k=.32+.62*max(wn.y,0.)+.08*wn.z;
+ float ceiling=smoothstep(2.23,2.84,P.y);
+ float edge=1.-smoothstep(.01,.43,min(abs(P.z-9.23),abs(P.z-.09)));
+ float pool=lightField.g;
+ float wash=pool*exp(-3.2*abs(P.y-1.41));
+ float lamp=lightField.b*exp(-2.65*abs(P.y-.848));
+ float underCab=pool*smoothstep(.72,1.03,P.y)*(1.-smoothstep(1.45,1.63,P.y));
+ float dining=max(0.,1.-length((P.xz-vec2(7.36,2.018))*vec2(1.28,.72)));
+ float accent=lit*dining*max(wn.y,0.)*.84;
+ float rim=ceiling*lit*(.35+.58*edge);
+ vec3 warm=vec3(1.,.698,.415);
+ outgoingLight+=baseColor*lampPower*(warm*(lit*k*(1.-ceiling*.38)+accent+rim)+vec3(1.,.523,.215)*(wash*.69+underCab*.43+lamp*2.47));
+ float horizon=1.-indoor*.21*(1.-smoothstep(.0,.39,P.y))*(1.-abs(wn.y));
+ outgoingLight*=contact*horizon;
  #include <opaque_fragment>`)
  }
  return m
@@ -318,6 +343,8 @@ for(let x of [.66,2.84,4.14,9.93,11.53,13.81]){
 }
 box(7.2,H+.06,4.65,14.4,.12,9.3,wall,0,inside)
 box(9.6,H+.06,-.9,4.2,.12,1.8,wall,0,inside)
+box(7.01,H+.06,10.17,6.84,.12,1.82,wall,0,inside)
+for(let x of [1.715,12.7])box(x,H+.06,9.61,2.18,.12,.77,wall,0,inside)
 for(let [i,r] of rooms.entries()){
  let m=bulb(i)
  for(let x of [-.285,.285])for(let z of [-.24,.24]){
@@ -408,6 +435,24 @@ function art(x,y,z,w,h,a=0,p=high){
  ball(w*.14,h*.109,.036,w*.135,w*.135,.006,navy,g)
  box(-w*.164,-h*.235,.04,w*.39,h*.107,.005,sage,0,g)
 }
+// Reflectors use their own camera layer to prevent mirror recursion.
+const mirrors=[]
+function reflector(x,y,z,a,geometry,isTV=false){
+ const m=new Reflector(geometry,{
+ textureWidth:isTV?480:704,textureHeight:isTV?270:440,multisample:0,clipBias:.001,
+ shader:{...Reflector.ReflectorShader,fragmentShader:`
+ uniform sampler2D tDiffuse;
+ varying vec4 vUv;
+ void main(){
+ vec3 col=texture2DProj(tDiffuse,vUv).rgb;
+ gl_FragColor=vec4(${isTV?'min(col,vec3(2.1))*.057+vec3(.004,.006,.009)':'col*vec3(.84,.89,.92)'},1.);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ }`}})
+ m.position.set(x,y,z);m.rotation.y=a;m.layers.set(1);scene.add(m)
+ mirrors.push({m,isTV})
+}
+camera.layers.enable(1)
 function television(x,z,a,w){
  let p=group(x,0,z,a,base)
  shadow(x,z,w,.34,a)
@@ -415,6 +460,7 @@ function television(x,z,a,w){
  for(let i of [-1,0,1])box(i*w/3,.26,.191,w/3-.016,.29,.03,ash,.007,p)
  box(0,1.095,-.112,w*.889,w*.493,.061,black,.024,p)
  box(0,1.095,-.079,w*.869,w*.472,.011,mat(0x141d24,null,.137,.38),.005,p)
+ reflector(x-.069*sin(a),1.095,z-.069*cos(a),a,new T.PlaneGeometry(w*.866,w*.47),true)
  box(0,.477,.06,w*.54,.081,.1,black,.023,p);plant(w*.403,.45,.05,.29,p)
 }
 function bed(x,z,angle,width,i,accent){
@@ -537,6 +583,7 @@ function vanity(x,z,a,w,n){
  let g=group(x,1.662,z,a,high)
  let b=ring(xx,0,-.228,.323,.018,brass,g);b.rotation.x=0
  cyl(xx,0,-.231,.318,.02,mat(0xc9d8da,null,.058,.96),g).rotation.x=pi/2
+ reflector(x+xx*cos(a)-.216*sin(a),1.662,z-xx*sin(a)-.216*cos(a),a,new T.CircleGeometry(.314,64))
  }
 }
 function shower(x,z,a){
@@ -812,8 +859,8 @@ const skyline=new T.Mesh(new T.CylinderGeometry(45,45,104,128,1,true),new T.Shad
  fragmentShader:`varying vec2 st;uniform sampler2D viewMap;uniform float dusk;
  void main(){
  float az=abs(fract(st.x+.25)-.5);
- vec2 dayUV=vec2(.69+(az-.25)*.72,.472+.118*tanh((st.y-.48)*4.2));
- vec2 nightUV=vec2(.546+(az-.25)*1.27,.585+.169*tanh((st.y-.5)*3.2));
+ vec2 dayUV=vec2(.69+(az-.25)*.72,.495+.105*tanh((st.y-.48)*4.2));
+ vec2 nightUV=vec2(.546+(az-.25)*1.1,.553+.151*tanh((st.y-.5)*3.5));
  vec3 outdoor=texture2D(viewMap,mix(dayUV,nightUV,dusk)).rgb;
  vec3 col=mix(outdoor*1.38+vec3(.096,.13,.154),outdoor*.68+vec3(.003,.008,.023),dusk);
  gl_FragColor=vec4(col,1.);
@@ -825,9 +872,20 @@ function environment(dark){
  night=dark
  skyline.material.uniforms.viewMap.value=exterior[+dark];skyline.material.uniforms.dusk.value=+dark
  document.body.classList.toggle('night',dark);$('night').classList.toggle('active',dark);$('day').classList.toggle('active',!dark)
- sun.color.set(dark?0xb4caff:0xffedcf);sun.intensity=dark?.27:2.09
- sky.color.set(dark?0xadc6ed:0xfffcf8);sky.intensity=dark?.249:.824;scene.environmentIntensity=dark?.117:.425
- lampPower.value=dark?1.148:.571;dirty=true
+  configureLight()
+}
+function configureLight(){
+ const walk=mode==='walk'
+ sun.position.set(walk?11.1:1,walk?5.25:15,walk?18.8:14)
+ sun.color.set(night?0x9bb6ec:0xffebcd)
+ sun.intensity=night?(walk?.18:.3):(walk?6.27:1.934)
+ sky.color.set(night?0x859dcc:0xe8eefc)
+ sky.intensity=night?.185:(walk?.483:.75)
+ scene.environmentIntensity=night?.077:(walk?.25:.366)
+ lampPower.value=night?1.42:walk?.65:.46
+ daylightPower.value=night?.062:walk?1.29:.28
+ indoor.value=+walk
+ renderer.shadowMap.needsUpdate=dirty=true
 }
 $('day').onclick=()=>environment(false);$('night').onclick=()=>environment(true)
 let W,Ht,vw,split=0,pose={},goal={},smooth=false,last=performance.now()
@@ -844,6 +902,7 @@ function displayMode(){
  const walk=mode==='walk'
  $('tip').hidden=true
  high.visible=inside.visible=skyline.visible=walk;cut.visible=!walk
+ configureLight()
  kTop.visible=walk||kitchen&&mode!=='plan'
  for(let c of cabinets)if(c.upper)c.o.visible=kTop.visible
  ground.visible=shade.visible=!walk
@@ -1050,7 +1109,7 @@ const pass=new T.ShaderMaterial({
  vec3 l=p-pos(tc-vec2(pix.x,0.)),r=pos(tc+vec2(pix.x,0.))-p;
  vec3 u=pos(tc+vec2(0.,pix.y))-p,d=p-pos(tc-vec2(0.,pix.y));
  vec3 n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(d.z)<abs(u.z)?d:u));
- float rad=clamp(.22*size.y/(-2.*invP[1][1]*p.z),5.,68.);
+ float rad=clamp(.32*size.y/(-2.*invP[1][1]*p.z),6.,94.);
  float a=6.283185*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  vec2 dir=vec2(cos(a),sin(a));
  float shadow=0.;
@@ -1059,17 +1118,23 @@ const pass=new T.ShaderMaterial({
  vec2 q=tc+floor(dir*(1.55+dist*dist*rad)+.5)*pix;
  vec3 delta=pos(q)-p;
  float len=length(delta);
- shadow+=max(0.,dot(n,delta)/max(.0001,len)-.062)*(1.-smoothstep(.024,.39,len));
+ shadow+=max(0.,dot(n,delta)/max(.0001,len)-.062)*(1.-smoothstep(.045,.55,len));
  dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
  }
- float ao=clamp(1.-shadow*.096,.31,1.);
+ float ao=exp(-shadow*.155);
  gl_FragColor=vec4(c.rgb*ao/c.a,c.a);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
- gl_FragColor.rgb*=gl_FragColor.a;
+ vec2 lens=tc-vec2(.49,.53);
+ gl_FragColor.rgb*=gl_FragColor.a*(1.-.17*dot(lens,lens));
  }`})
 postScene.add(new T.Mesh(new T.PlaneGeometry(2,2),pass))
 function renderFrame(){
+ for(let {m,isTV} of mirrors){
+ const q=m.position
+ const nearby=isTV?q.x<3.6?pose.x<3.6:q.x>10.44?pose.x>10.44:pose.x>3.6&&pose.x<10.44:camera.position.distanceToSquared(q)<4.6
+ m.visible=usePost&&mode==='walk'&&nearby
+ }
  if(!usePost){renderer.render(scene,camera);return}
  renderer.getDrawingBufferSize(vpSize);buffer.setSize(vpSize.x,vpSize.y)
  renderer.setRenderTarget(buffer);renderer.render(scene,camera)

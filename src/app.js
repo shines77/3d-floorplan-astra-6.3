@@ -16,7 +16,14 @@ let seed=458
 const rand=()=>((seed=seed*16807%2147483647)/2147483647), pick=a=>a[Math.floor(rand()*a.length)]
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,1,.025,150)
 let soundtrack
-const musicReady=window.AudioContext&&prepareMusic(duration).then(buffer=>{soundtrack=buffer}).catch(err=>console.warn('Music unavailable',err))
+if(window.AudioContext)prepareMusic(duration).then(buffer=>{
+ soundtrack=buffer
+ // A slow worker may finish after playback has started or the user has sought.
+ if(!tour)return
+ tour.transport.buffer=buffer
+ $('musicSwitch').disabled=$('musicLevel').disabled=false
+ if(!tour.paused)tour.transport.play(tour.time)
+}).catch(err=>console.warn('Music unavailable',err))
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance',canvas:$('view')})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -2053,7 +2060,7 @@ window.onresize=()=>{
  if(tour){layout(false);present(tour.time,true);return}
  if(compact.matches&&!collapsed)collapse(true);layout()}
 layout(false);environment(false);updateMap();collapse(collapsed);overview()
-Promise.all([...pending,musicReady]).then(()=>{
+Promise.all(pending).then(()=>{
  for(const texture of slides)renderer.initTexture(texture)
  // Upload the merged flames and link their shader behind the loading screen.
  for(const b of burners)b.fire.visible=true

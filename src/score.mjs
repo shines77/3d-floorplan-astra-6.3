@@ -4,11 +4,21 @@ export function compose(rate,duration){
   const tau=Math.PI*2,beat=duration/160
   let seed=1551
   function noise(){seed=Math.imul(seed,1664525)+1013904223>>>0;return seed/2147483648-1}
-  function voice(time,length,pan,volume,tone){
+  // Reuse dry notes, leaving pan, dynamics and the end-of-track fade per voice.
+  const notes=new Map()
+  function voice(time,length,pan,volume,tone,id){
    const left=volume*Math.sqrt(1-pan),right=volume*Math.sqrt(1+pan)
    const start=Math.round(time*rate),end=Math.min(n,start+Math.floor(length*rate))
+   if(start>=end)return
+   let wave=notes.get(id)
+   if(id!==undefined&&!wave){
+     wave=new Float64Array(end-start)
+     for(let i=0;i<wave.length;i++)wave[i]=tone(i/rate)
+     notes.set(id,wave)
+   }
    for(let i=start;i<end;i++){
-     const t=(i-start)/rate,value=tone(t)*Math.min(1,(end-i)/(rate/60))
+     const sample=wave?wave[i-start]:tone((i-start)/rate)
+     const value=sample*Math.min(1,(end-i)/(rate/60))
      pcm[i*2]+=value*left;pcm[i*2+1]+=value*right
    }
   }
@@ -18,7 +28,7 @@ export function compose(rate,duration){
      const a=w*t,d=Math.exp(-t/decay)
      return Math.min(1,t/.012)*d*(.72*Math.sin(a)+.28*Math.sin(a*1.0018)+
       .27*d*Math.sin(2.001*a)+.13*d*d*Math.sin(3.003*a)+.028*d**5*Math.sin(5.018*a))
-   })
+   },midi+':'+decay)
   }
   const chords=[
    [38,54,57,61,64],[33,52,57,59,61],[35,50,54,57,61],[31,50,55,59,62],
@@ -32,7 +42,7 @@ export function compose(rate,duration){
    for(let j=1;j<5;j++){
      const midi=c[j],pan=(j-2.5)*.27,w=tau*440*2**((midi-69)/12)
      voice(start,4.9,pan,.012*vol,t=>Math.min(1,t/.79)*Math.min(1,(4.9-t)/1.85)*
-       (Math.sin(w*t)+.5*Math.sin(w*t*.998)+.18*Math.sin(w*t*2.001)))
+       (Math.sin(w*t)+.5*Math.sin(w*t*.998)+.18*Math.sin(w*t*2.001)),midi)
      key(start+.034*j,midi,.024*vol,pan,.91)
    }
    if(bar===39){key(start+.32,74,.063,0,1.65);break}
@@ -48,6 +58,7 @@ export function compose(rate,duration){
      key(start+beat*3.5,c[3],.022*vol,.34,.75)
    }
   }
+  notes.clear()
   // Short stereo reflections with distinct delays for each ear.
   for(const [seconds,g] of [[.037,.17],[.071,.14],[.143,.13],[.263,.135],[.399,.11]]){
    const lag=Math.round(seconds*rate)*2

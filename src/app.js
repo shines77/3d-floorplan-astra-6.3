@@ -365,35 +365,67 @@ for(let x of [1.715,12.7]){
  box(x-.62,.54,9.64,.53,.18,.45,sage,.08).rotation.z=-.32
 }
 const passages=[]
-function jamb(x,z,w,a,head){
+const jambInset=.021,jambWidth=.049,jambFace=.094
+function jamb(x,z,w,a,head,hinged=false){
  const frame=group(x,0,z,a,high)
+ const depth=hinged?2*jambFace:.166
  box(0,(H+head)/2,0,w,H-head,.155,wall,0,frame)
  for(const s of [-1,1]){
- const dx=s*(w/2-.021)
- box(dx,head/2,0,.049,head,.166,walnut,.005,frame)
- block(x+dx*cos(a),z-dx*sin(a),.05,.166,a)
+ const dx=s*(w/2-jambInset),X=x+dx*cos(a),Z=z-dx*sin(a)
+ box(dx,head/2,0,jambWidth,head,depth,walnut,.003,frame)
+ // The full-height trim disappears in cutaway mode. Keep its lower section visible.
+ if(hinged)box(X,.36,Z,jambWidth,.72,depth,walnut,.003,cut).rotation.y=a
+ block(X,Z,jambWidth,depth,a)
  }
- box(0,head,0,w,.063,.17,walnut,.004,frame)
+ box(0,head,0,w,.063,hinged?depth:.17,walnut,.004,frame)
  box(x,.018,z,w,.014,.141,walnut).rotation.y=a
 }
-function doorway(name,x,z,width,a=0,direction=-1,main=false){
- jamb(x,z,width,a,2.25)
- const p=group(x,0,z,a),w=width-.12
- // Place the pivot beyond the reveal so a clear return can fold flat.
- const axis=group(w/2,0,direction*.15,0,p)
- const hinge=group(0,0,-direction*.075,0,axis)
- const slab=box(-w/2,1.122,0,w,2.19,.049,main?espresso:ash,.006,hinge)
- for(const s of [-1,1]){
- box(-w+.14,1.072,s*.033,.059,.219,.021,graphite,.009,hinge)
- box(-w+.14,1.108,s*.055,.027,.027,.059,brass,.005,hinge)
- box(-w+.201,1.108,s*.087,.152,.022,.022,brass,.006,hinge)
- box(-.124,1.12,s*.025,.012,2.176,.004,main?brass:walnut,0,hinge)
- if(main)for(let j=1;j<9;j++)box(-.161-j*.082,1.124,s*.027,.006,2.16,.006,walnut,0,hinge)
+function doorway(name,x,z,width,a=0,direction=-1,{main=false,flushPull=false}={}){
+ jamb(x,z,width,a,2.25,true)
+ // Centre the pin over the reveal. Its fixed and rotating halves share one origin.
+ const gap=.004,thickness=.049,radius=.006
+ const reveal=width/2-jambInset-jambWidth/2,w=2*(reveal-gap)
+ // A narrow stop overlaps the closed leaf from the non-swing side.
+ const stopZ=direction*(jambFace-thickness-.012)
+ for(const parent of [high,cut]){
+ const trim=group(x,0,z,a,parent),height=parent===high?2.216:.716
+ for(const sign of [-1,1])box(sign*(reveal-.006),height/2,stopZ,.014,height,.019,walnut,.001,trim)
+ if(parent===high)box(0,height-.006,stopZ,w-.02,.014,.019,walnut,.001,trim)
  }
- for(let h of [.234,1.085,1.983])cyl(0,h,0,.012,.121,brass,hinge)
+ const p=group(x,0,z,a)
+ const pin=group(reveal-gap/2,0,direction*(jambFace+radius),0,p)
+ const fixed=group(0,0,0,0,pin),axis=group(0,0,0,0,pin)
+ const leaf=group(-gap/2,0,-direction*(thickness/2+radius+.0005),0,axis)
+ const slab=box(-w/2,1.122,0,w,2.19,thickness,main?espresso:ash,.003,leaf)
+ fixed.name='hingeMount'
+ slab.name='doorLeaf'
+ const hardware=group(0,0,0,0,leaf)
+ for(const h of [.234,1.085,1.983]){
+ cyl(0,h,0,radius,.121,brass,fixed)
+ box(.022,h,-direction*(radius-.001),.039,.105,.003,brass,.001,fixed)
+ box(-.018,h,direction*(thickness/2+.001),.036,.101,.003,brass,.001,hardware)
+ for(const sign of [-1,1])cyl(0,h+sign*.029,0,radius+.0006,.002,graphite,fixed)
+ }
+ merge(fixed)
+ for(const s of [-1,1]){
+ if(flushPull&&s===direction){
+ // The return side of the balcony door folds against the wall.
+ box(-w+.14,1.072,s*.025,.061,.19,.002,brass,.001,hardware)
+ box(-w+.14,1.072,s*.026,.046,.164,.002,graphite,.001,hardware)
+ box(-w+.155,1.072,s*.027,.009,.164,.002,brass,.001,hardware)
+ }else{
+ box(-w+.14,1.072,s*.033,.059,.219,.021,graphite,.009,hardware)
+ box(-w+.14,1.108,s*.055,.027,.027,.059,brass,.005,hardware)
+ box(-w+.201,1.108,s*.087,.152,.022,.022,brass,.006,hardware)
+ }
+ box(-.124,1.12,s*.025,.012,2.176,.004,main?brass:walnut,0,hardware)
+ if(main)for(let j=1;j<9;j++)box(-.161-j*.082,1.124,s*.027,.006,2.16,.006,walnut,0,hardware)
+ }
+ merge(hardware)
  const it=action(name,p,'passage',v=>axis.rotation.y=direction*it.sweep*v)
  it.sweep=pi
- bindLeaf(it,slab,w,.059)
+ it.handleOffset=flushPull?-direction*.035:0
+ bindLeaf(it,slab,w,thickness+.002)
  passages.push(it)
 }
 function sliding(name,x,z,w,a,stack=0){
@@ -423,8 +455,8 @@ function sliding(name,x,z,w,a,stack=0){
  passages.push(it)
  if(!stack){it.on=true;it.v=1;animateTo(it,1)}
 }
-doorway('入户门',4.85,0,1.08,0,-1,true)
-doorway('生活阳台门',8.155,0,.87)
+doorway('入户门',4.85,0,1.08,0,-1,{main:true})
+doorway('生活阳台门',8.155,0,.87,0,-1,{flushPull:true})
 doorway('书房门',2.915,3.34,.95)
 doorway('次卧门',2.92,4.83,.92,0,1)
 doorway('主卧套房门',10.44,4.145,.95,pi/2,1)
@@ -1571,12 +1603,13 @@ for(const bounds of [
 for(const door of passages){
  if(!door.sliding){
  const leaf=door.leaves[0].solid
- const handle={hx:.09,hz:.1}
+ // The flush pull only projects 30 mm on the wall side, versus 100 mm for a lever.
+ const offset=door.handleOffset,handle={hx:.09,hz:.1-Math.abs(offset)}
  let degrees=0
  for(let deg=1;deg<=180;deg++){
  door.anim(deg/180);door.leaves[0].sync()
  const d=leaf.hx-.20
- Object.assign(handle,{c:leaf.c,s:leaf.s,x:leaf.x-d*leaf.c,z:leaf.z+d*leaf.s})
+ Object.assign(handle,{c:leaf.c,s:leaf.s,x:leaf.x-d*leaf.c+offset*leaf.s,z:leaf.z+d*leaf.s+offset*leaf.c})
  if(space.obstructed(leaf)||space.obstructed(handle))break
  degrees=deg
  }

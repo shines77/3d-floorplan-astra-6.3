@@ -1299,7 +1299,10 @@ function walkFov(base){
 }
 function layout(refit=true){
  W=innerWidth;Ht=innerHeight
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.75,Math.sqrt(3200000/(W*Ht))));renderer.setSize(W,Ht,false)
+ // A tall phone would crop both ends of a kitchen close-up. Compose a wide shot within the player.
+ const upright=tour&&W<Ht
+ if(upright)Ht=Math.round(W*.71)
+ renderer.setPixelRatio(Math.min(devicePixelRatio,upright?2.5:1.75,Math.sqrt(3200000/(W*Ht))));renderer.setSize(W,Ht,false)
  split=(collapsed||compact.matches)?0:$('panel').getBoundingClientRect().width+parseFloat(getComputedStyle(document.body).getPropertyValue('--pad'))||0
  if(!collapsed&&!compact.matches)split=W-$('panel').getBoundingClientRect().left
  if(locked()||tour)split=0
@@ -1780,7 +1783,7 @@ function present(time,seeking=false){
  if(time>=duration){tour.paused=true;demoControls()}
  if(changed||seeking||tour.paused)sound?.mix(mute||tour.paused)
  drawScene(time*1000)
- tour.draw(view,s,labels)
+ tour.draw(view,s,labels,innerWidth<innerHeight?innerHeight/innerWidth:0)
  $('seek').value=time
  const stamp=clockText(time)+' / '+clockText(duration)
  if($('tourClock').textContent!==stamp)$('tourClock').textContent=stamp

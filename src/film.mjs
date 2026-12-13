@@ -7,8 +7,11 @@ export function projector(canvas){
  const prev=document.createElement('canvas')
  const back=prev.getContext('2d',{alpha:false})
  let lastStage=-1,previousTime=-1,transition=false
- return (source,s,names)=>{
-   const w=source.width,h=source.height,wide=s.stage.wide
+ const wash=document.createElement('canvas')
+ wash.width=24;wash.height=32
+ const blur=wash.getContext('2d')
+ return (source,s,names,ratio)=>{
+   const w=source.width,h=ratio?Math.round(w*ratio):source.height,wide=s.stage.wide
    const resized=canvas.width!==w||canvas.height!==h
    if(resized){
      canvas.width=prev.width=w;canvas.height=prev.height=h
@@ -24,8 +27,14 @@ export function projector(canvas){
      paper.addColorStop(1,s.night?'#101620':'#dedad0')
      c.fillStyle=paper;c.fillRect(0,0,w,h)
    }
-   c.drawImage(source,0,0)
-   const portrait=w<h,scale=portrait?w/830:Math.min(w/1536,h/936)
+   if(ratio&&!wide){
+     blur.drawImage(source,0,0,24,32)
+     c.save();c.filter='blur('+w*.055+'px)'
+     c.drawImage(wash,-w*.2,-h*.2,w*1.4,h*1.4);c.restore()
+     c.fillStyle='#12171899';c.fillRect(0,0,w,h)
+   }
+   c.drawImage(source,0,ratio?Math.round((h-source.height)*.46):0)
+   const portrait=w<h,scale=portrait?w/700:Math.min(w/1536,h/936)
    const title=wide==='intro'||wide==='end'
    const ink=wide&&!s.night?'#272c2b':'#ffffff'
    const gold=wide&&!s.night?'#a66227':'#ffce94'
@@ -39,7 +48,7 @@ export function projector(canvas){
    shade.addColorStop(1,'rgba('+tint+','+(wide?.56:.8)+')')
    c.fillStyle=shade;c.fillRect(0,0,w,h)
    c.save()
-   c.translate(w*.045,h-(portrait?192:67)*scale)
+   c.translate(w*.045,h-(portrait?Math.max(h*.15,210*scale):67*scale))
    c.scale(scale,scale)
    function write(text,x,y,size,color,weight=500){
      c.font=weight+' '+size+'px "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif'

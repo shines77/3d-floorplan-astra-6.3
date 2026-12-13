@@ -1185,11 +1185,14 @@ function configureLight(){
 $('day').onclick=()=>environment(false);$('night').onclick=()=>environment(true)
 let W,Ht,vw,split=0,pose={},goal={},smooth=false,last=performance.now()
 function locked(){return document.pointerLockElement===view}
+let normalFov=53
 function walkFov(base){
- // Cap horizontal coverage on widescreens, but leave enough vertical room on phones.
- const aspect=vw/Ht
- const target=base+(aspect<1?10*(1-aspect):0)
- return Math.min(target,360/pi*Math.atan(Math.tan(42*pi/180)/aspect))
+ // Fit the unzoomed lens to the viewport, then apply the user's focal-length change.
+ const aspect=vw/Ht,rad=pi/360
+ const vertical=(normalFov+10*Math.max(0,1-aspect))*rad
+ const fitted=Math.min(Math.tan(vertical),Math.tan(84*rad)/aspect)
+ const zoomed=fitted*Math.tan(base*rad)/Math.tan(normalFov*rad)
+ return Math.atan(Math.min(zoomed,Math.tan(96*rad)/aspect))/rad
 }
 function layout(refit=true){
  W=innerWidth;Ht=innerHeight
@@ -1244,6 +1247,7 @@ function enter(i,side=0){
  if(!safe){toast('当前位置没有足够空间');return}
  x=safe.x;z=safe.z
  const yaw=Math.atan2(tx-x,z-tz)
+ normalFov=fov
  setPose({x,y,z,yaw,pitch,fov,r:0},true);mode='walk'
  if(compact.matches&&!collapsed)collapse(true)
  displayMode();panel()
@@ -1345,7 +1349,7 @@ document.addEventListener('pointerlockchange',()=>{
 document.addEventListener('pointerlockerror',()=>toast('未能锁定鼠标，可继续拖动环视'))
 document.addEventListener('mousemove',e=>{
  if(!locked()||mode!=='walk')return
- const scale=.00248*goal.fov/53
+ const scale=.00248*walkFov(goal.fov)/53
  goal.yaw+=e.movementX*scale
  goal.pitch=clamp(goal.pitch+e.movementY*scale,-1.45,1.45)
  smooth=dirty=true
@@ -1463,6 +1467,8 @@ function step(f,s){
  if(distance<1e-7)return
  // Never interpolate a straight chord through a corner after a validated move.
  pose.x=goal.x=x;pose.z=goal.z=z
+ const zone=rooms.findIndex(r=>Math.abs(x-r.x)<r.w/2&&Math.abs(z-r.z)<r.d/2)
+ if(zone>=0&&zone!==room){room=zone;angle=0;panel()}
  footsteps(distance,x,z,a)
  dirty=true
 }

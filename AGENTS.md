@@ -4,29 +4,42 @@
 
 - 你是一名资深前端工程师 / 资深后端工程师 / 资深 UI/UX 设计师
 - 遇到不确定的地方先问我
-- 为了减少对上下文的污染，所有的文档在 `AGENTS.md` 中只保存文档的引用和简单介绍，便于索引和赖加载
+- 为了减少对上下文的污染，所有的文档在 `AGENTS.md` 中只保存文档的引用和简单介绍，便于索引和按需加载
 
 ## 项目设定
 
-占位
+- 3DSceneStudio Astra 是一套基于约 154.8 m² 三室两厅两卫户型的离线 3D 住宅演示，支持全屋、俯视、第一人称漫游、智能家居交互与自动演示。
+- 交付入口是可直接打开的单文件 `index.html`。保持离线可用，修改源码后重新构建并同步提交生成页，避免直接编辑打包内容。
 
-## 架构设计
+## 架构设计与项目目录
 
-占位
-
-## 项目目录
-
-占位
+- [build.cjs](build.cjs) 使用 esbuild 将前端脚本、[界面模板](src/view.html)、[户型原图](src/plan.jpg) 和 [材质贴图](src/maps/) 打包到 HTML。
+- [src/app.js](src/app.js) 管理 Three.js / WebGL 2 场景、灯光、镜面、设备与交互。[graphics.mjs](src/graphics.mjs) 管理画质和 FPS，[gallery.mjs](src/gallery.mjs) 生成电视画面。
+- [navigation.mjs](src/navigation.mjs) 与 [picking.mjs](src/picking.mjs) 处理碰撞及拾取遮挡。[audio.mjs](src/audio.mjs) 与 [acoustics.mjs](src/acoustics.mjs) 处理 Web Audio 音效和空间传播。
+- [tour.mjs](src/tour.mjs) 为网页和视频提供同一演示时间轴。[film.mjs](src/film.mjs) 合成画面与字幕，[music.mjs](src/music.mjs) 管理播放时钟，[score.mjs](src/score.mjs) 提供共用配乐。
+- [tools/](tools/) 包含逐帧导出、配乐混音和视频编码脚本。`.cache/` 存放临时文件，`output/` 存放本地成片和 [Playwright 回归脚本与截图](output/playwright/)。
 
 ## 项目命令
 
-占位
+在仓库根目录使用 Node.js 和 npm。以下为 Windows PowerShell 命令，脚本定义见 [package.json](package.json)。
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm.cmd ci` | 根据锁文件安装依赖 |
+| `npm.cmd run build` | 重新生成离线页面 |
+| `npm.cmd test` | 检查交互、设备、灯光、漫游和移动端 |
+| `npm.cmd run test:tour` | 检查自动演示、播放控制、画质和音画同步 |
+| `npm.cmd run test:spatial` | 使用实际场景检查碰撞、门扇、点火及空间音效 |
+| `npm.cmd run video` | 构建后用 Edge、WebCodecs、FFmpeg 和 ffprobe 导出并验证 MP4 |
+
+- 浏览器测试使用本机 Microsoft Edge。前两组测试读取生成页，运行前先构建。检查测试产生的截图差异，只提交与本阶段相关的变更。
+- 网页预览和视频导出是独立步骤。用户只要求预览时不运行视频导出，导出新版本时保留已有成片。
 
 ## 项目文档
 
-如果有需要的话，放到 `./docs` 目录中，这里只保存文档的引用和简单介绍。
+详细说明按需放入 `docs/`，此处保留索引和简短介绍。
 
-占位
+- [室内材质与窗景资源](docs/materials.md) 记录素材来源、许可、文件命名和用途。
 
 ## 沟通规则
 

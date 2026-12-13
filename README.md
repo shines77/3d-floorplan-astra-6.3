@@ -88,6 +88,8 @@ npm run build
 
 第三方内容沿用各自的权利与许可。原始提示词和户型图的权利归各自权利人所有。材质与窗景来自 [Poly Haven](https://polyhaven.com/license)（CC0），[Three.js](https://github.com/mrdoob/three.js/blob/r180/LICENSE) 使用 MIT 许可，离线网页已保留其许可声明。
 
+[门扇音效](src/sounds/)取自 Freesound 上的两组 CC0 实录，包括 [sethlind 的木门](https://freesound.org/people/sethlind/sounds/265006/)和 [j1987 的厨房木柜](https://freesound.org/people/j1987/sounds/72619/)。选段经过裁剪、滤波和音量调整，转为 24 kHz 单声道，随离线网页一起打包。
+
 ## 项目仓库
 
 - `GitHub`：[https://github.com/shines77/3d-floorplan-astra-6.3](https://github.com/shines77/3d-floorplan-astra-6.3)

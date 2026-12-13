@@ -92,6 +92,8 @@ Original project contributions are licensed under [Creative Commons Attribution-
 
 Third-party materials retain their respective terms. Rights to the quoted prompt and the supplied floor plan remain with their respective owners. Textures and panoramas come from [Poly Haven](https://polyhaven.com/license) under CC0. [Three.js](https://github.com/mrdoob/three.js/blob/r180/LICENSE) is MIT-licensed and its notice is embedded in the offline page.
 
+The [door sounds](src/sounds/) use two CC0 recordings from Freesound, [sethlind’s wooden door](https://freesound.org/people/sethlind/sounds/265006/) and [j1987’s kitchen cupboard](https://freesound.org/people/j1987/sounds/72619/). The clips were trimmed, filtered, levelled and converted to 24 kHz mono for the offline page.
+
 ## Project Repositories
 
 - `GitHub`: [https://github.com/shines77/3d-floorplan-astra-6.3](https://github.com/shines77/3d-floorplan-astra-6.3)

@@ -91,3 +91,8 @@ Technical notes in Chinese cover [frame pacing and camera motion](docs/frame-pac
 Original project contributions are licensed under [Creative Commons Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/). See [LICENSE](LICENSE) for the full terms. When sharing, give credit, include the license link and indicate any changes. Share adaptations under the same terms.
 
 Third-party materials retain their respective terms. Rights to the quoted prompt and the supplied floor plan remain with their respective owners. Textures and panoramas come from [Poly Haven](https://polyhaven.com/license) under CC0. [Three.js](https://github.com/mrdoob/three.js/blob/r180/LICENSE) is MIT-licensed and its notice is embedded in the offline page.
+
+## Project Repositories
+
+- [https://github.com/shines77/3d-floorplan-astra-6.3](https://github.com/shines77/3d-floorplan-astra-6.3)
+- [https://gitee.com/shines77/3d-floorplan-astra-6.3](https://gitee.com/shines77/3d-floorplan-astra-6.3)

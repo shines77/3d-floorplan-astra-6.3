@@ -54,7 +54,7 @@ Select the sink, cooktop or refrigerator for a closer view. Both burners, the re
 
 ### Watch the day turn to night
 
-The 25-stage browser preview runs for about **2 minutes and 41 seconds**. It starts above the apartment, moves through doors that open on approach and demonstrates the kitchen controls. The camera moves straight from the entryway into the living room. It pauses for 0.8 seconds between the dining room and kitchen and between the walk-in closet and en suite. Only the captions fade at these three transitions. Other interior and balcony shots end with a two-second horizontal pan and a 0.8-second hold. At night the rooms light up in sequence. The closing shot returns to a daylight view from above and fades into the original plan.
+The 25-stage browser preview runs for about **2 minutes and 45 seconds**. It opens above the apartment in daylight. The camera waits for the front door to open, eases through the entryway, then moves at a steady pace into the living room while turning toward the TV. It pauses for 0.8 seconds between the dining room and kitchen and between the walk-in closet and en suite. After holding the wide kitchen view, the camera slowly turns and moves closer to the faucet. Only the captions fade at these four transitions. At night the rooms light up in sequence. The closing shot returns to a daylight view from above and fades into the original plan.
 
 ![Stage 19 of the tour with the living room illuminated at night, TV on and player controls visible](screenshots/astra-night.en.jpg)
 
@@ -82,7 +82,7 @@ The [build script](build.cjs) uses esbuild to bundle Three.js, scene code, the i
 | `npm run screenshots` | Use Edge and FFmpeg to regenerate three [856×480 screenshots](screenshots/) per language |
 | `npm run video` | Export and validate the MP4 with Edge WebCodecs, FFmpeg and ffprobe |
 
-Video export requires H.264 encoding in Edge and both FFmpeg and ffprobe on your PATH. The exporter renders the Simplified Chinese tour at Ultra quality, frame by frame, as a **1920×1080, 60 FPS** MP4 with stereo audio. Video sampling is independent of the browser player’s frame limit. The top-right badge shows the encoded frame rate. Tests can also display a frame number. Back up any existing file at the default destination before exporting to `output/尊崇大三居-自动演示-v4-1080p60.mp4`.
+Video export requires H.264 encoding in Edge and both FFmpeg and ffprobe on your PATH. The exporter renders the Simplified Chinese tour at Ultra quality, frame by frame, as a **1920×1080, 60 FPS** MP4 with stereo audio. Video sampling is independent of the browser player’s frame limit. The top-right badge shows the encoded frame rate. Tests can also display a frame number. Back up any existing file at the default destination before exporting to `output/尊崇大三居-自动演示-v5-1080p60.mp4`.
 
 Technical notes in Chinese cover [frame pacing and camera motion](docs/frame-pacing.md) and [materials and window views](docs/materials.md).
 

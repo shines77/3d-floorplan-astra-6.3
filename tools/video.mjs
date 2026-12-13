@@ -5,7 +5,7 @@ import {exportJob,fps} from './export-paths.mjs'
 const versions=new Map([['1','v5.1'],['移镜版','v5.1'],['漫游版','v5.1'],['v5.1','v5.1'],
  ['2','v3.1'],['横摇版','v3.1'],['v3.1','v3.1']])
 async function choose(){
- console.log('请选择要导出的自动演示版本\n  1  移镜版 v5.1\n  2  横摇版 v3.1')
+ console.log('请选择要导出的自动演示版本\n  1  漫游版 v5.1\n  2  横摇版 v3.1')
  const input=createInterface({input:process.stdin,output:process.stdout})
  try{
    process.stdout.write('输入 1 或 2，按回车确认 > ')

@@ -58,7 +58,7 @@ Choose a style next to **Tour** in the bottom toolbar, then click **Tour** to pl
 
 | Style | Runtime | Camera and music |
 | --- | --- | --- |
-| Tracking v5.1 (default) | About 2 min 45 sec | The camera waits for the front door to open, walks through the entryway and turns toward the TV. It pauses for 0.8 seconds before entering the kitchen and the en suite. The wide kitchen view leads into a continuous push toward the faucet. |
+| Walkthrough v5.1 (default) | About 2 min 45 sec | The camera waits for the front door to open, walks through the entryway and turns toward the TV. It pauses for 0.8 seconds before entering the kitchen and the en suite. The wide kitchen view leads into a continuous push toward the faucet. |
 | Panning v3.1 | 2 min 27 sec | Slow pans follow the original v3 tempo. Each interior and balcony shot ends with a half-second camera hold while the TV and sound continue. The kitchen cuts straight to the faucet. The arrangement changes as night falls and the rooms light up. |
 
 ![Stage 19 of the tour with the living room illuminated at night, TV on and player controls visible](screenshots/astra-night.en.jpg)
@@ -89,7 +89,7 @@ The [build script](build.cjs) uses esbuild to bundle Three.js, scene code, the i
 
 Video export requires H.264 encoding in Edge and both FFmpeg and ffprobe on your PATH. The exporter renders the Simplified Chinese tour at Ultra quality, frame by frame, as a **1920×1080, 60 FPS** MP4 with stereo audio. Video sampling is independent of the browser player’s frame limit. The top-right badge shows the encoded frame rate. Tests can also display a frame number.
 
-Run `npm run video` and enter `1` for Tracking or `2` for Panning. To skip the prompt, use `npm run video -- v5.1` or `npm run video -- v3.1`. Append `--dry-run` to check the version, runtime, frame count and path without rendering. Files in `output/` include the version, for example `尊崇大三居-自动演示-v3.1-1080p60.mp4`. Subsequent exports add a numeric suffix such as `-2` or `-3` to preserve existing files.
+Run `npm run video` and enter `1` for Walkthrough or `2` for Panning. To skip the prompt, use `npm run video -- v5.1` or `npm run video -- v3.1`. Append `--dry-run` to check the version, runtime, frame count and path without rendering. Files in `output/` include the version, for example `尊崇大三居-自动演示-v3.1-1080p60.mp4`. Subsequent exports add a numeric suffix such as `-2` or `-3` to preserve existing files.
 
 Technical notes in Chinese cover [frame pacing and camera motion](docs/frame-pacing.md) and [materials and window views](docs/materials.md).
 

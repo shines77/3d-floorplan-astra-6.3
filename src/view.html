@@ -179,6 +179,11 @@ nav .tourChoice{display:flex;align-items:center;border-radius:26px;background:#9
  .tourChoice:after{right:8px;width:4px;height:4px}
 }
 @media(max-width:380px){nav button{width:13.4vw}#tourVersion{font-size:10px;padding-left:4px}}
+@media(max-width:430px){
+ :lang(en) nav button{width:max(46px,13.5vw)}
+ :lang(en) nav #walk,:lang(en) nav #ref,:lang(en) nav #demo{width:11.5vw}
+}
+@media(min-width:821px) and (max-width:875px){:lang(en) nav button{padding-inline:4px;gap:2px}}
 </style></head>
 <body><main id="workspace" inert><canvas id="view" tabindex="0" aria-label="三维住宅"></canvas>
 <header><div class="brand"><svg class="logo" viewBox="0 0 48 48"><g id="brandMark"><path d="M4 16 24 5l20 11v19L24 46 4 35Z" stroke="none" fill="#303635"/><path d="m4 16 20 11 20-11-20-11Z" stroke="none" fill="#e69a50"/><path d="m12 20 12-6.5L36 20m-12 7v19m-12-25v9l12 6.5 12-6.5v-9" stroke="#fff" stroke-width="2.2"/></g></svg><div><h1>尊崇大三居</h1><div class="meta">154.8 m²<i></i>3室2厅2卫<i></i><span>现代风格</span></div></div></div>
@@ -191,7 +196,7 @@ nav .tourChoice{display:flex;align-items:center;border-radius:26px;background:#9
 <div class="tabs"><button class="active" id="lights">分区照明</button><button id="kitchen">厨房设备</button><button id="passages">房门</button></div><div id="content"></div></aside>
 <button id="expand" class="layer round" data-i="sliders" title="智能家居" hidden></button>
 <div id="bottom"><nav class="layer"><button id="home" data-i="cube" class="active">全屋</button><button id="plan" data-i="plan">俯视</button><button id="walk" data-i="walk">漫游</button><button id="ref" data-i="image">原图</button>
-<div class="tourChoice"><button id="demo" data-i="play">自动演示</button><select id="tourVersion" aria-label="演示版本" title="演示版本" autocomplete="off"><option value="v5.1" selected>移镜版</option><option value="v3.1">横摇版</option></select></div></nav>
+<div class="tourChoice"><button id="demo" data-i="play">自动演示</button><select id="tourVersion" aria-label="演示版本" title="演示版本" autocomplete="off"><option value="v5.1" selected>漫游版</option><option value="v3.1">横摇版</option></select></div></nav>
 <div class="tools layer"><button id="minus" data-i="minus" title="缩小"></button><button id="plus" data-i="plus" title="放大"></button><i></i><button id="reset" data-i="reset" title="复位视角"></button></div></div>
 <div id="aim"></div><div id="aimText"></div><div id="controlHelp">移动鼠标环视　·　WASD 行走　·　左键 / E 互动　·　Esc 释放鼠标</div>
 <button class="layer" id="resume" data-i="mouse">锁定鼠标</button>

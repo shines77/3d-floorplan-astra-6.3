@@ -40,7 +40,7 @@ try{
  assert.equal(await attr('html','lang'),'en')
  assert.match(await page.title(),/3DFloorPlan Astra/)
  assert.equal(await text('#home'),'Overview')
- assert.deepEqual(await page.locator('#tourVersion option').allTextContents(),['Tracking','Panning'])
+ assert.deepEqual(await page.locator('#tourVersion option').allTextContents(),['Walkthrough','Panning'])
  await page.selectOption('#tourVersion','v3.1')
  await english('#panel')
  await click('#passages')

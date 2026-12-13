@@ -14,7 +14,7 @@ const code=esbuild.buildSync({
 ;(async()=>{
   const br=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
   try{
-    const p=await br.newPage({viewport:{width:1366,height:768},offline:true})
+    const p=await br.newPage({locale:'zh-CN',viewport:{width:1366,height:768},offline:true})
     await p.setContent(fs.readFileSync('src/view.html','utf8')
       .replace('@plan',fs.readFileSync('floorplans/三室两厅两卫-尊崇大三居-户型平面图.jpg').toString('base64'))
       .replace('@script',()=>code.replace(/<\/script/gi,'<\\/script')))

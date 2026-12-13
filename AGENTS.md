@@ -15,7 +15,7 @@
 
 - [build.cjs](build.cjs) 使用 esbuild 将前端脚本、[界面模板](src/view.html)、[户型原图](floorplans/三室两厅两卫-尊崇大三居-户型平面图.jpg) 和 [材质贴图](src/maps/) 打包到 HTML。
 - [src/app.js](src/app.js) 管理分阶段加载、Three.js 场景、灯光、镜面、设备与交互。[graphics.mjs](src/graphics.mjs) 管理画质和 FPS，[motion.mjs](src/motion.mjs) 处理指针输入与镜头平滑，[gallery.mjs](src/gallery.mjs) 生成电视画面。
-- [i18n.mjs](src/i18n.mjs) 管理简体中文和英文界面、交互提示与演示字幕。中文为默认语言，新增文案同步维护英文翻译，保留原始户型图及场景数据。
+- [i18n.mjs](src/i18n.mjs) 管理简体中文和英文界面、交互提示与演示字幕。手动选择优先，否则按浏览器首选语言显示简体中文或英文。新增文案同步维护英文翻译，保留原始户型图及场景数据。
 - [navigation.mjs](src/navigation.mjs) 与 [picking.mjs](src/picking.mjs) 处理碰撞及拾取遮挡。[audio.mjs](src/audio.mjs) 与 [acoustics.mjs](src/acoustics.mjs) 处理 Web Audio 音效和空间传播。
 - [tour.mjs](src/tour.mjs) 定义网页和视频共用的 25 阶段时间轴。[film.mjs](src/film.mjs) 合成画面与字幕，[music.mjs](src/music.mjs) 管理播放时钟，[score.mjs](src/score.mjs) 提供共用配乐。
 - [tools/](tools/) 包含逐帧导出、配乐混音和视频编码脚本。[export-paths.mjs](tools/export-paths.mjs) 定义版本和输出路径。`.cache/` 存放临时文件，`output/` 存放本地成片与 [Playwright 脚本及测试截图](output/playwright/)。
@@ -37,7 +37,7 @@
 | `npm.cmd run video` | 构建后用 Edge、WebCodecs、FFmpeg 和 ffprobe 导出并验证 MP4 |
 
 - 浏览器测试使用本机 Microsoft Edge。`test`、`test:i18n` 和 `test:tour` 读取生成页，运行前先构建。`test:spatial` 直接打包源码并注入检查逻辑。检查测试产生的截图差异，只提交与本阶段相关的变更。
-- 网页默认使用高级画质，帧率跟随屏幕。视频按固定 1080p、30 FPS 导出，右上角只显示帧率。`test:tour` 可用 `data-debug-frame` 单独验证帧号，无需编码成片。
+- 网页默认使用高级画质，帧率跟随屏幕。视频默认使用简体中文，按固定 1080p、30 FPS 导出，右上角只显示帧率。`test:tour` 可用 `data-debug-frame` 单独验证帧号，无需编码成片。
 - 网页预览和视频导出是独立步骤。用户只要求预览时不运行视频导出，导出新版本时保留已有成片。
 
 ## 项目文档

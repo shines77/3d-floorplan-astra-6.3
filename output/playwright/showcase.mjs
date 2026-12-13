@@ -10,7 +10,7 @@ mkdirSync(out,{recursive:true})
 const b=await chromium.launch({channel:'msedge',args:['--enable-gpu','--use-angle=d3d11','--ignore-gpu-blocklist']})
 async function showcase(language){
  const suffix=language==='en'?'.en':''
- const p=await b.newPage({viewport:{width:1284,height:720},deviceScaleFactor:2,offline:true})
+ const p=await b.newPage({locale:language,viewport:{width:1284,height:720},deviceScaleFactor:2,offline:true})
  const errors=[]
  p.on('pageerror',e=>errors.push(e))
  const click=s=>p.locator(s).click()
@@ -25,7 +25,6 @@ async function showcase(language){
  await p.goto(pathToFileURL(resolve('dist/index.html')).href)
  await p.waitForSelector('#loading',{state:'hidden'})
  if(await p.locator('#fps').isVisible())await p.keyboard.press('Control+f')
- if(language==='en')await click('#language')
  if(await p.locator('html').getAttribute('lang')!==language)throw Error('Unexpected UI language')
  await capture('astra-overview')
  await click('#kitchen')

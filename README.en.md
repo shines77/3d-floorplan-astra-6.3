@@ -30,7 +30,7 @@ Source credit goes to [光年外的Ping@xxuln1](https://x.com/xxuln1/status/2131
 
 Save [`dist/index.html`](dist/index.html) to your computer and open it in a modern browser with WebGL 2 support. If your repository viewer shows the source, download the raw file. Everything needed to explore the apartment is in that file. No server, installation or internet connection is required.
 
-The interface starts in Simplified Chinese. Click **EN** at the top right to switch to English. During a tour, open **Graphics → Language** to switch without interrupting playback. The browser remembers your choice when local storage is available. The original floor plan retains its Chinese labels.
+On first use, the interface opens in Simplified Chinese if your browser’s preferred language is Chinese (including Traditional Chinese). Otherwise it opens in English. Click **EN** or **中文** at the top right to switch languages. During a tour, open **Graphics → Language** to switch without interrupting playback. When local storage is available, your last manual choice takes priority over the browser language. The original floor plan retains its Chinese labels.
 
 The loading screen tracks scene preparation while the music is synthesized locally. Select **Tour** in the bottom toolbar or click a room name under **Lights** to jump straight in.
 

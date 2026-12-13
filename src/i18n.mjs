@@ -136,9 +136,12 @@ export function initLanguage(onChange){
      onChange()
    }
  }
- let initial
- try{initial=localStorage.getItem(key)}catch{}
- apply(initial,false)
+ // Only an explicit choice overrides the browser's current primary language.
+ let saved
+ try{saved=localStorage.getItem(key)}catch{}
+ const preferred=navigator.language||navigator.languages?.[0]||''
+ const detected=/^zh(?:-|$)/i.test(preferred)?'zh-CN':'en'
+ apply(saved==='zh-CN'||saved==='en'?saved:detected,false)
  toggle.onclick=()=>apply(locale==='en'?'zh-CN':'en',true)
  select.onchange=()=>apply(select.value,true)
 }

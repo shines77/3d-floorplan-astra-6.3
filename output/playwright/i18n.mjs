@@ -6,7 +6,22 @@ import {sequence,lightOrder} from '../../src/tour.mjs'
 
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
 try{
- const page=await browser.newPage({viewport:{width:1366,height:768},offline:true})
+ const url=pathToFileURL(resolve('dist/index.html')).href
+ for(const [locale,expected] of [['zh-CN','zh-CN'],['en-US','en'],['fr-FR','en']]){
+   const fresh=await browser.newPage({locale,offline:true})
+   await fresh.goto(url)
+   await fresh.locator('#loading').waitFor({state:'hidden'})
+   assert.equal(await fresh.locator('html').getAttribute('lang'),expected,locale)
+   assert.equal(await fresh.evaluate(()=>localStorage.getItem('apartment.language')),null)
+   if(locale==='fr-FR'){
+     await fresh.locator('#language').click()
+     await fresh.reload()
+     await fresh.locator('#loading').waitFor({state:'hidden'})
+     assert.equal(await fresh.locator('html').getAttribute('lang'),'zh-CN')
+   }
+   await fresh.close()
+ }
+ const page=await browser.newPage({locale:'zh-TW',viewport:{width:1366,height:768},offline:true})
  const errors=[]
  page.on('pageerror',error=>errors.push(error.message))
  const click=s=>page.locator(s).click()
@@ -18,7 +33,7 @@ try{
      ...Array.from(root.querySelectorAll('[title],[aria-label]'),el=>[el.title,el.ariaLabel].join(' '))].join('\n'))
    assert.doesNotMatch(labels.replaceAll('简体中文',''),/\p{Script=Han}/u)
  }
- await page.goto(pathToFileURL(resolve('dist/index.html')).href)
+ await page.goto(url)
  await ready()
  assert.equal(await attr('html','lang'),'zh-CN')
  await click('#language')
@@ -88,5 +103,5 @@ try{
  await click('#exitDemo')
  assert.equal(await text('#demo'),'Tour')
  assert.deepEqual(errors,[])
- console.log('Offline language switching, device state, saved preference and '+sequence.length+' tour stages passed')
+ console.log('Browser language detection, offline switching, device state, saved preference and '+sequence.length+' tour stages passed')
 }finally{await browser.close()}

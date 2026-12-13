@@ -95,7 +95,7 @@ assert.equal(maxDoors,2)
 assert.deepEqual([...devices],[0,1,2,3,4,5,17])
 const b=await chromium.launch({channel:'msedge',args:['--enable-gpu','--enable-unsafe-swiftshader']})
 try{
- const p=await b.newPage({offline:true,viewport:{width:1366,height:768}}),errors=[]
+ const p=await b.newPage({locale:'zh-CN',offline:true,viewport:{width:1366,height:768}}),errors=[]
  p.on('pageerror',e=>errors.push(e.message))
  const click=selector=>p.locator(selector).click()
  const seek=t=>p.locator('#seek').evaluate((el,t)=>{el.value=t;el.dispatchEvent(new Event('input'))},t)

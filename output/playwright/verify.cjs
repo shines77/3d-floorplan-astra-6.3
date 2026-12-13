@@ -2,7 +2,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),path=requi
 ;(async()=>{
 let browser=await chromium.launch({channel:'msedge',headless:true,args:['--enable-unsafe-swiftshader']})
 try{
-let p=await browser.newPage({viewport:{width:1366,height:768},offline:true}),errors=[]
+let p=await browser.newPage({locale:'zh-CN',viewport:{width:1366,height:768},offline:true}),errors=[]
 p.on('pageerror',e=>errors.push(e.message))
 p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
 await p.addInitScript(()=>{

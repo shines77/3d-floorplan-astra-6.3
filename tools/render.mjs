@@ -10,7 +10,7 @@ const frames=Math.round(duration*fps)
 const browser=await chromium.launch({channel:'msedge',args:['--enable-gpu','--use-angle=d3d11','--ignore-gpu-blocklist','--disable-background-timer-throttling']})
 const fd=openSync(videoPath,'w')
 try{
- const page=await browser.newPage({offline:true,viewport:{width:1920,height:1080}})
+ const page=await browser.newPage({locale:'zh-CN',offline:true,viewport:{width:1920,height:1080}})
  page.on('pageerror',e=>console.error(e))
  page.on('console',msg=>{if(msg.type()==='log')console.log(msg.text())})
  await page.exposeFunction('savePacket',base64=>writeSync(fd,Buffer.from(base64,'base64')))

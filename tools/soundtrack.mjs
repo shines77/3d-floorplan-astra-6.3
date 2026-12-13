@@ -21,7 +21,8 @@ for(const {time,id,on,door,length} of tap){
    mechanism(time,pan,'slider',on,length)
    continue
  }
- if(id===-2){
+ const hinge=id===-2||id>=4
+ if(hinge){
    let low=0
    voice(time+.04,.88,pan,.039,t=>{
      low+=.095*(noise()-low)
@@ -41,11 +42,11 @@ for(const {time,id,on,door,length} of tap){
      h+=.14*(noise()-h);return h*(.64+Math.exp(-6*t))
    })
    for(let i=0;i<3;i++)voice(time+.085*i,.07,pan,.084,t=>Math.exp(-t*80)*(.6*noise()+Math.sin(tau*1390*t)))
- }else if(id>=3){
-   if(id===3&&on)voice(time,end.time-time,pan,.014,t=>Math.sin(tau*111*t)*Math.min(1,t*6))
-   mechanism(time,pan,id===3?'fridge':'cabinet',on,cabinetTravel)
+ }else if(id===3){
+   if(on)voice(time,end.time-time,pan,.014,t=>Math.sin(tau*111*t)*Math.min(1,t*6))
+   mechanism(time,pan,'fridge',on,cabinetTravel)
  }
- if(id<1)voice(time,.09,pan,id<0?.044:.078,t=>Math.exp(-t*60)*(.74*noise()+Math.sin(tau*769*t)))
+ if(hinge||id<1)voice(time,.09,pan,id===0?.078:.044,t=>Math.exp(-t*60)*(.74*noise()+Math.sin(tau*769*t)))
 }
 finish()
 writeFileSync(audioPath,new Uint8Array(pcm.buffer))

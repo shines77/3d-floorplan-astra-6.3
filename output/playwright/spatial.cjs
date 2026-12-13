@@ -211,10 +211,14 @@ const code=esbuild.buildSync({
       const click=selector=>document.querySelector(selector).click()
       click('#kitchen')
       enter(2,1)
-      const events=[],mechanical=audio.mechanical.bind(audio)
-      audio.mechanical=(item,stop,seconds)=>{
-        events.push({item,stop,v:item.v})
-        mechanical(item,stop,seconds)
+      const events=[]
+      for(const type of ['mechanical','hinge']){
+        const play=audio[type].bind(audio)
+        audio[type]=(item,stop,seconds)=>{
+          if(item.kind==='door'&&type!=='hinge')throw Error(item.label+' must use the room hinge sound')
+          events.push({item,stop,v:item.v})
+          play(item,stop,seconds)
+        }
       }
       const wait=ms=>new Promise(done=>setTimeout(done,ms))
       await wait(520)

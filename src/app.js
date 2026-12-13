@@ -1123,7 +1123,7 @@ function cupboard(x,z,a,w,n,upper=false,sink=false,signs=[]){
  const id=cabinets.filter(c=>c.upper===upper).length+1
  let it=action((upper?'吊柜 ':'地柜 ')+String(id).padStart(2,'0'),p,'door',v=>hinge.rotation.y=-s*1.49*v)
  bindLeaf(it,leaf,ww,.048)
- it.upper=upper;cabinets.push(it)
+ it.upper=upper;it.hingeSound=true;cabinets.push(it)
  }
  if(upper)box(0,-.031,.105,w-.026,.026,.044,bulb(2),.006,g)
 }

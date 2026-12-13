@@ -48,8 +48,10 @@ export function doorClip(kind,opening,stop,rate){
      samples[i]+=(high-low)*envelope
    }
  }
+ // Trim movement and end stops together in both the player and the offline mix.
+ const gain=slider?.56:fridge?.63:1
  for(let i=0;i<samples.length;i++){
-   samples[i]=Math.tanh(samples[i])*Math.min(1,(samples.length-1-i)/(rate*.012))
+   samples[i]=gain*Math.tanh(samples[i])*Math.min(1,(samples.length-1-i)/(rate*.012))
  }
  return samples
 }

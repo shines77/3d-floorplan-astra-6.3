@@ -174,16 +174,33 @@ export class ApartmentAudio {
     src.start()
   }
 
+  hinge(it,stop){
+    const out=this.source(it)
+    if(!stop){
+      const opening=it.kind==='passage'?it.opening:it.on
+      // Keep the shorter cabinet attack audible under the score without boosting the latch.
+      const level=it.hingeSound?1.58:1
+      this.burst(1800,.076,.21*level,out)
+      this.tone(412,164,.103,.12*level,'triangle',0,out)
+      this.burst(286,.58,.121*level,out,.047)
+      this.tone(opening?201:301,opening?316:177,.432,.049*level,'triangle',.068,out)
+    }else{
+      this.burst(550,.115,it.on?.079:.196,out)
+      this.tone(148,52,.239,it.on?.061:.204,'sine',0,out)
+      if(!it.on)this.tone(612,197,.054,.082,'triangle',.028,out)
+    }
+  }
+
+  door(it,stop,seconds){
+    if(it.hingeSound||it.kind==='passage'&&!it.sliding)this.hinge(it,stop)
+    else this.mechanical(it,stop,seconds)
+  }
+
   effect(it,seconds){
     if(this.muted)return
-    if(it.sliding||it.kind==='fridge'||it.kind==='door')return this.mechanical(it,false,seconds)
+    if(it.leaves)return this.door(it,false,seconds)
     const out=this.source(it)
-    if(it.kind==='passage'){
-      this.burst(1800,.076,.21,out)
-      this.tone(412,164,.103,.12,'triangle',0,out)
-      this.burst(286,.58,.121,out,.047)
-      this.tone(it.opening?201:301,it.opening?316:177,.432,.049,'triangle',.068,out)
-    }else if(it.kind==='gas'&&it.on){
+    if(it.kind==='gas'&&it.on){
       for(let i=0;i<3;i++)this.tone(1412,86,.065,.13,'triangle',i*.088,out)
     }else{
       this.tone(881,144,.038,.13,'triangle',0,out)
@@ -192,12 +209,7 @@ export class ApartmentAudio {
   }
 
   latch(it){
-    if(this.muted)return
-    if(it.sliding||it.kind==='fridge'||it.kind==='door')return this.mechanical(it,true)
-    const out=this.source(it)
-    this.burst(550,.115,it.on?.079:.196,out)
-    this.tone(148,52,.239,it.on?.061:.204,'sine',0,out)
-    if(!it.on)this.tone(612,197,.054,.082,'triangle',.028,out)
+    if(!this.muted)this.door(it,true)
   }
 
   foot(x,z,yaw,wood,left){

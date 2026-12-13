@@ -78,7 +78,7 @@ npm run build
 | `npm run screenshots` | 用 Edge 和 FFmpeg 为中英文 README 各生成三张 [856×480 实机截图](screenshots/) |
 | `npm run video` | 用 Edge WebCodecs、FFmpeg 和 ffprobe 导出并校验 MP4 |
 
-视频导出需要带 H.264 编码支持的 Edge，以及命令行可用的 FFmpeg 和 ffprobe。导出器使用简体中文和极致画质，按时间轴逐帧生成 **1920×1080、60 FPS、立体声** 的 MP4。导出帧率与网页中的帧率设置相互独立。右上角只显示编码帧率，测试时可另启帧号。运行前请备份同名文件，默认输出为 `output/尊崇大三居-自动演示-v5-1080p60.mp4`。
+视频导出需要带 H.264 编码支持的 Edge，以及命令行可用的 FFmpeg 和 ffprobe。导出器使用简体中文和极致画质，按时间轴逐帧生成 **1920×1080、60 FPS、立体声** 的 MP4。导出帧率与网页中的帧率设置相互独立。右上角只显示编码帧率，测试时可另启帧号。运行前请备份同名文件，默认输出为 `output/尊崇大三居-自动演示-v5.1-1080p60.mp4`。
 
 更多实现细节见 [帧率与镜头运动](docs/frame-pacing.md) 和 [室内材质与窗景资源](docs/materials.md)。
 

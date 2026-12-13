@@ -72,7 +72,20 @@ body.locked .compass{background:#ffffffaa;color:#292f30}
 #resume{display:none;font-size:13px;color:var(--ink);background:var(--paper);border-radius:25px;gap:6px;position:fixed;top:calc(3.5vh + 138px);left:var(--pad);padding:9px 15px}
 @media(pointer:fine){body.walk:not(.locked) #resume{display:flex}}
 @media(max-width:820px),(max-height:570px){#resume{top:120px}body:not(.collapsed) #resume{display:none}}
-#passages{flex:0 0 23%}.tabs button{white-space:nowrap;font-size:12px}</style></head>
+#passages{flex:0 0 23%}.tabs button{white-space:nowrap;font-size:12px}#demo{color:#fff;background:#95582d}#demo:hover{background:#b26a36}
+body.showing>*:not(#player):not(#view){display:none!important}
+body.showing #view{pointer-events:none;opacity:0}
+#player,#film{position:fixed;inset:0;width:100%;height:100%}
+#player{background:#191d1e;z-index:12}
+#tourKeys{position:absolute;right:4.5%;bottom:6.6%;padding:6px;display:flex;align-items:center;gap:4px;color:#fff;background:#1c2429dc;border:1px solid #fff3;border-radius:30px}
+#tourKeys button{height:38px;padding:0 14px;border-radius:22px}
+#tourKeys button:hover{background:#ffffff20}
+#tourClock{font-size:12px;margin:0 10px;font-variant-numeric:tabular-nums}
+#seek{position:absolute;left:4.5%;bottom:1.7%;width:91%;height:16px;margin:0;cursor:pointer;accent-color:#efae63}
+@media(max-width:830px){#tourKeys button{padding:0 9px;font-size:12px;height:32px}#tourClock{margin:0 6px;font-size:11px}}
+@media(max-width:560px){nav button{width:min(17.5vw,65px)}#tourKeys{bottom:6%;left:50%;transform:translateX(-50%);width:max-content}}
+@media(max-height:510px) and (orientation:landscape){#tourKeys{top:5%;bottom:auto}}
+</style></head>
 <body><canvas id="view" tabindex="0" aria-label="三维住宅"></canvas>
 <header><div class="brand"><svg class="logo" viewBox="0 0 48 48"><path d="M4 16 24 5l20 11v19L24 46 4 35Z" stroke="none" fill="#303635"/><path d="m4 16 20 11 20-11-20-11Z" stroke="none" fill="#e69a50"/><path d="m12 20 12-6.5L36 20m-12 7v19m-12-25v9l12 6.5 12-6.5v-9" stroke="#fff" stroke-width="2.2"/></svg><div><h1>尊崇大三居</h1><div class="meta">154.8 m²<i></i>3室2厅2卫<i></i>现代风格</div></div></div>
 <div class="top"><div class="buttons layer"><button id="day" class="active" data-i="sun">日景</button><button id="night" data-i="moon">夜景</button></div>
@@ -82,12 +95,17 @@ body.locked .compass{background:#ffffffaa;color:#292f30}
 <aside class="layer" id="panel"><div class="head"><span data-i="sliders">智能家居</span><button id="hide" data-i="side" title="收起控制面板"></button></div>
 <div class="tabs"><button class="active" id="lights">分区照明</button><button id="kitchen">厨房设备</button><button id="passages">房门</button></div><div id="content"></div></aside>
 <button id="expand" class="layer round" data-i="sliders" title="智能家居" hidden></button>
-<div id="bottom"><nav class="layer"><button id="home" data-i="cube" class="active">全屋</button><button id="plan" data-i="plan">俯视</button><button id="walk" data-i="walk">漫游</button><button id="ref" data-i="image">原图</button></nav>
+<div id="bottom"><nav class="layer"><button id="home" data-i="cube" class="active">全屋</button><button id="plan" data-i="plan">俯视</button><button id="walk" data-i="walk">漫游</button><button id="ref" data-i="image">原图</button><button id="demo" data-i="play">自动演示</button></nav>
 <div class="tools layer"><button id="minus" data-i="minus" title="缩小"></button><button id="plus" data-i="plus" title="放大"></button><i></i><button id="reset" data-i="reset" title="复位视角"></button></div></div>
 <div id="aim"></div><div id="aimText"></div><div id="controlHelp">移动鼠标环视　·　WASD 行走　·　左键 / E 互动　·　Esc 释放鼠标</div>
 <button class="layer" id="resume" data-i="mouse">锁定鼠标</button>
 <div id="toast" role="status" hidden></div><div id="tip" hidden></div>
 <div id="overlay" hidden><img id="blueprint" alt="尊崇大三居户型平面图" src="data:image/jpeg;base64,@plan"><button id="close" class="layer round" data-i="close" title="关闭原图"></button></div>
+<section id="player" aria-label="自动演示" hidden>
+<canvas id="film"></canvas>
+<div id="tourKeys"><span id="tourClock"></span><button id="pauseDemo"></button><button id="tourAudio" title="音效"></button><button id="exitDemo" data-i="close" title="退出演示 (Esc)">退出</button></div>
+<input id="seek" type="range" aria-label="演示进度" min="0" step="any" value="0">
+</section>
 <div id="loading">正在布置空间…</div>
 <!-- @license -->
 <script>window.onerror=function(msg){document.getElementById('loading').textContent='载入失败，请使用支持 WebGL 2 的浏览器。'+msg}</script><script>@script</script></body></html>

@@ -1,3 +1,5 @@
+import {sample,sequence,duration} from './tour.mjs'
+import {projector} from './film.mjs'
 import {ApartmentAudio} from './audio.mjs'
 import {Occluders} from './picking.mjs'
 import {WalkSpace} from './navigation.mjs'
@@ -1178,6 +1180,7 @@ let shade=new T.Mesh(new T.PlaneGeometry(16,16),new T.MeshBasicMaterial({map:tex
 shade.renderOrder=-1;shade.position.set(7.2,-.25,5);shade.rotation.x=-pi/2;scene.add(shade)
 
 const paths={
+play:'M6 4l13 8-13 8z',pause:'M8 5v14M16 5v14',
 sun:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
 moon:'M21 14A9.4 9.4 0 0 1 10 3a9.3 9.3 0 1 0 11 11Z',
 volume:'M3 9h4l5-5v16l-5-5H3ZM16 8q4 4 0 8m3-11q7 7 0 14',mute:'M3 9h4l5-5v16l-5-5H3ZM16 9l6 6m0-6-6 6',
@@ -1299,7 +1302,7 @@ function layout(refit=true){
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.75,Math.sqrt(3200000/(W*Ht))));renderer.setSize(W,Ht,false)
  split=(collapsed||compact.matches)?0:$('panel').getBoundingClientRect().width+parseFloat(getComputedStyle(document.body).getPropertyValue('--pad'))||0
  if(!collapsed&&!compact.matches)split=W-$('panel').getBoundingClientRect().left
- if(locked())split=0
+ if(locked()||tour)split=0
  vw=W-split;camera.aspect=W/Ht
  if(refit&&mode!=='walk')overview(mode)
  dirty=true
@@ -1577,6 +1580,11 @@ view.onpointerup=e=>{
 }
 view.onpointercancel=()=>{drag=null;pointers.clear()};view.onpointerleave=()=>$('tip').hidden=true
 window.onkeydown=e=>{
+ if(tour){
+   if(e.code==='Escape')exitDemo()
+   if(e.code==='Space'){e.preventDefault();if(!e.repeat)pauseDemo()}
+   return
+ }
  if(e.code==='Escape'){
  if(locked())document.exitPointerLock()
  else if(!$('overlay').hidden)$('overlay').hidden=true
@@ -1691,9 +1699,114 @@ function renderFrame(){
  renderer.setRenderTarget(buffer);renderer.render(scene,camera)
  renderer.setRenderTarget(null);renderer.render(postScene,postCamera)
 }
+let tour=null
+const sequenceItems=[...devices,...cabinets]
+const clockText=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
+const labels=rooms.map(r=>r.name)
+function demoControls(){
+ const ended=tour.time>=duration
+ $('pauseDemo').innerHTML=icon(tour.paused?'play':'pause')+(ended?'重播':tour.paused?'继续':'暂停')
+ $('tourAudio').innerHTML=icon(mute?'mute':'volume')
+ $('tourAudio').title=mute?'开启音效':'关闭音效'
+ $('tourAudio').ariaLabel=$('tourAudio').title
+}
+function startDemo(){
+ if(tour)return
+ initAudio();clearInput()
+ const saved={mode,pose:{...pose},goal:{...goal},smooth,night,kitchen,angle,room,normalFov,
+  lights:rooms.map(r=>r.on),states:moving.map(({v,on,level,opening,blocked})=>({v,on,level,opening,blocked}))}
+ tour={saved,time:0,paused:false,stamp:performance.now(),draw:projector($('film'))}
+ $('player').hidden=false;document.body.classList.add('showing')
+ $('seek').max=duration
+ $('toast').hidden=true;$('tip').hidden=true
+ for(const it of moving){
+   const v=it===passages[7]?1:0
+   it.on=!!v;it.v=v;it.blocked=false
+   if(it.kind==='passage')it.level=it.max*v
+   animateTo(it,v)
+ }
+ kitchen=false;mode='home';displayMode();layout(false)
+ demoControls();present(0,true)
+ $('pauseDemo').focus({preventScroll:true})
+}
+function exitDemo(){
+ if(!tour)return
+ const s=tour.saved;tour=null;clearInput()
+ document.body.classList.remove('showing');$('player').hidden=true
+ ;({mode,pose,goal,smooth,kitchen,angle,room,normalFov}=s)
+ moving.forEach((it,i)=>{Object.assign(it,s.states[i]);animateTo(it,it.v)})
+ rooms.forEach((r,i)=>r.on=s.lights[i])
+ environment(s.night);updateMap();layout(false);displayMode();panel()
+ sound?.mix(mute)
+ $('demo').focus({preventScroll:true})
+}
+function pauseDemo(){
+ if(!tour)return
+ if(tour.time>=duration){tour.paused=false;present(0,true)}
+ else tour.paused=!tour.paused
+ tour.stamp=performance.now();sound?.mix(mute||tour.paused)
+ demoControls()
+}
+function present(time,seeking=false){
+ const s=sample(time,W/Ht),prior=tour.time
+ tour.time=time
+ const nextMode=s.stage.wide?'home':'walk'
+ if(night!==s.night)environment(s.night)
+ if(mode!==nextMode){mode=nextMode;displayMode()}
+ if(mode==='walk')room=s.zone
+ normalFov=s.pose.fov
+ setPose(s.pose,true)
+ let changed=false
+ rooms.forEach((r,i)=>{
+   const lit=s.lights.includes(i)
+   if(lit!==r.on){
+     if(!seeking&&lit&&s.night&&time-prior<.4)sound?.effect(r)
+     r.on=lit;changed=true
+   }
+ })
+ if(changed)updateMap()
+ sequenceItems.forEach((it,i)=>{
+   const state=s.levels.get(i),on=!!state?.on,v=state?.v||0
+   if(it.on!==on){
+     it.on=on
+     if(!seeking)sound?.effect(it)
+     changed=true
+   }
+   if(it.v!==v){
+     it.v=v;animateTo(it,v)
+     if(it.leaves)renderer.shadowMap.needsUpdate=true
+   }
+ })
+ if(time>=duration){tour.paused=true;demoControls()}
+ if(changed||seeking||tour.paused)sound?.mix(mute||tour.paused)
+ drawScene(time*1000)
+ tour.draw(view,s,labels)
+ $('seek').value=time
+ const stamp=clockText(time)+' / '+clockText(duration)
+ if($('tourClock').textContent!==stamp)$('tourClock').textContent=stamp
+ if(tour.index!==s.index){
+   tour.index=s.index
+   $('film').ariaLabel=(s.index+1)+'/'+sequence.length+' '+(s.night?'夜景':'日景')+' '+s.stage.name
+ }
+}
+$('demo').onclick=startDemo
+$('pauseDemo').onclick=pauseDemo
+$('exitDemo').onclick=exitDemo
+$('tourAudio').onclick=()=>{$('sound').click();sound?.mix(mute||tour.paused);demoControls()}
+$('seek').oninput=e=>{
+ tour.stamp=performance.now()
+ present(+e.target.value,true);demoControls()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&tour&&!tour.paused)pauseDemo()})
 function frame(t){
  requestAnimationFrame(frame)
  let dt=Math.max(0,Math.min(.09,(t-last)/1000));last=t
+ if(tour){
+   const seconds=Math.max(0,(t-tour.stamp)/1000)
+   tour.stamp=t
+   if(!tour.paused)present(Math.min(duration,tour.time+seconds))
+   return
+ }
  if(mode==='walk'&&$('overlay').hidden){
  let f=+(keys.KeyW||keys.ArrowUp||0)-(keys.KeyS||keys.ArrowDown||0),s=+(keys.KeyD||keys.ArrowRight||0)-(keys.KeyA||keys.ArrowLeft||0)
  if(f||s){const stride=1.59*dt/Math.hypot(f,s);step(f*stride,s*stride)}
@@ -1713,6 +1826,9 @@ function frame(t){
  if(it.leaves)renderer.shadowMap.needsUpdate=true
  dirty=true
  }
+ drawScene(t)
+}
+function drawScene(t){
  if(water.visible){
  drops.forEach((d,i)=>{let v=(t*.0033+i/24)%1;d.position.set(.109*v*sin(i*2.4),.763+.367*v*(1-v),.104*v*cos(i*2.4))})
  ripples.forEach((q,i)=>{let v=(t*.002+i*.333)%1;q.scale.setScalar(v*3.29)});dirty=true
@@ -1730,7 +1846,7 @@ function frame(t){
  camera.fov=walkFov(fov)
  camera.setViewOffset(vw,Ht,0,0,W,Ht)
  }else{
- camera.fov=fov;camera.setViewOffset(W,Ht,split/2,compact.matches?3:27,W,Ht)
+ camera.fov=fov;camera.setViewOffset(W,Ht,split/2,tour?0:compact.matches?3:27,W,Ht)
  }
  camera.updateProjectionMatrix()
  $('compass').style.transform='rotate('+((mode==='walk'?-yaw:yaw)*180/pi)+'deg)'
@@ -1742,7 +1858,9 @@ function frame(t){
  if($('aimText').textContent!==title)$('aimText').textContent=title
  }
 }
-window.onresize=()=>{if(compact.matches&&!collapsed)collapse(true);layout()}
+window.onresize=()=>{
+ if(tour){layout(false);present(tour.time,true);return}
+ if(compact.matches&&!collapsed)collapse(true);layout()}
 layout(false);environment(false);updateMap();collapse(collapsed);overview()
 Promise.all(pending).then(()=>{
  frame(performance.now())

@@ -1,0 +1,65 @@
+import {duration,sequence} from './tour.mjs'
+
+// Composite the live WebGL image and its chapter captions on the same animation frame.
+// Controls live outside this surface so an exported film never includes player chrome.
+export function projector(canvas){
+ const c=canvas.getContext('2d',{alpha:false})
+ const prev=document.createElement('canvas')
+ const back=prev.getContext('2d',{alpha:false})
+ let lastStage=-1,previousTime=-1,transition=false
+ return (source,s,names)=>{
+   const w=source.width,h=source.height,wide=s.stage.wide
+   const resized=canvas.width!==w||canvas.height!==h
+   if(resized){
+     canvas.width=prev.width=w;canvas.height=prev.height=h
+   }
+   if(s.index!==lastStage||resized||Math.abs(s.time-previousTime)>.45){
+     transition=!resized&&s.index===lastStage+1&&s.t<.25&&wide!=='end'
+     if(transition)back.drawImage(canvas,0,0)
+   }
+   lastStage=s.index;previousTime=s.time
+   if(wide){
+     const paper=c.createRadialGradient(w/2,h*.43,h*.1,w/2,h*.43,Math.max(w,h)*.63)
+     paper.addColorStop(0,s.night?'#34465a':'#fffcf6')
+     paper.addColorStop(1,s.night?'#101620':'#dedad0')
+     c.fillStyle=paper;c.fillRect(0,0,w,h)
+   }
+   c.drawImage(source,0,0)
+   const portrait=w<h,scale=portrait?w/830:Math.min(w/1536,h/936)
+   const title=wide==='intro'||wide==='end'
+   const ink=wide&&!s.night?'#272c2b':'#ffffff'
+   const gold=wide&&!s.night?'#a66227':'#ffce94'
+   let detail=s.detail
+   if(wide==='lights'&&!detail)detail=names[s.lights.at(-1)]+'亮灯'
+   const caption=detail||s.stage.name
+   const phase=wide==='lights'?'夜景   /   分区照明   '+s.lights.length+' / 12':s.night?'夜景   /   '+s.stage.name:wide?'日景   /   全屋':'日景   /   室内漫游'
+   const shade=c.createLinearGradient(0,h-248*scale,0,h)
+   const tint=ink==='#ffffff'?'18,19,20':'249,246,239'
+   shade.addColorStop(0,'rgba('+tint+',0)')
+   shade.addColorStop(1,'rgba('+tint+','+(wide?.56:.8)+')')
+   c.fillStyle=shade;c.fillRect(0,0,w,h)
+   c.save()
+   c.translate(w*.045,h-(portrait?192:67)*scale)
+   c.scale(scale,scale)
+   function write(text,x,y,size,color,weight=500){
+     c.font=weight+' '+size+'px "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif'
+     c.fillStyle=color;c.fillText(text,x,y)
+   }
+   c.fillStyle=gold
+   c.fillRect(0,-78,4,83)
+   write(title?'154.8 m²    /    3 室 2 厅 2 卫':phase,22,-57,19,gold,600)
+   write(caption,20,-2,title?44:39,ink,600)
+   c.restore()
+   c.save()
+   c.translate(w*.045,h*.064);c.scale(scale,scale)
+   c.fillStyle='rgba(28,33,34,.70)'
+   c.beginPath();c.roundRect(0,0,109,39,19);c.fill()
+   write(String(s.index+1).padStart(2,'0')+' / '+sequence.length,21,27,20,'white',600)
+   c.restore()
+   c.fillStyle='#eaaa63';c.fillRect(0,h-4*scale,w*s.time/duration,4*scale)
+   if(transition&&s.t<.42){
+     const x=s.t/.42
+     c.globalAlpha=1-x*x*(3-2*x);c.drawImage(prev,0,0);c.globalAlpha=1
+   }
+ }
+}

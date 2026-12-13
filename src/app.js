@@ -1,4 +1,5 @@
 import {sample,sequence,duration} from './tour.mjs'
+import {graphics} from './graphics.mjs'
 import {panorama} from './gallery.mjs'
 import {projector} from './film.mjs'
 import {ApartmentAudio} from './audio.mjs'
@@ -29,8 +30,10 @@ Object.assign(sun.shadow.camera,{left:-10,right:10,bottom:-10,top:10,near:1,far:
 sun.shadow.normalBias=.009;sun.shadow.bias=-.000091
 scene.add(sun,sky,sun.target)
 function canvas(n=512){const c=document.createElement('canvas');c.width=c.height=n;return c.getContext('2d')}
+const surfaces=new Set()
 function tex(c,repeat=1,color=true){
  let t=new T.CanvasTexture(c.canvas)
+ if(repeat)surfaces.add(t)
  if(color)t.colorSpace=T.SRGBColorSpace
  if(repeat){t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(repeat,repeat);t.anisotropy=4}
  return t
@@ -46,6 +49,7 @@ function photo(name,scale=1,color=true,turn=0){
  let t
  pending.push(new Promise((ok,fail)=>{t=loader.load(maps[name],ok,undefined,fail)}))
  t.wrapS=t.wrapT=T.RepeatWrapping
+ surfaces.add(t)
  t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
  if(color)t.colorSpace=T.SRGBColorSpace
  t.repeat.set(scale,scale);t.rotation=turn
@@ -1202,6 +1206,7 @@ let shade=new T.Mesh(new T.PlaneGeometry(16,16),new T.MeshBasicMaterial({map:tex
 shade.renderOrder=-1;shade.position.set(7.2,-.25,5);shade.rotation.x=-pi/2;scene.add(shade)
 
 const paths={
+graphics:'M3 4h18v13H3ZM8 21h8m-4-4v4M6 13l4-5 3 3 2-2 3 4',
 play:'M6 4l13 8-13 8z',pause:'M8 5v14M16 5v14',
 sun:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
 moon:'M21 14A9.4 9.4 0 0 1 10 3a9.3 9.3 0 1 0 11 11Z',
@@ -1605,6 +1610,7 @@ view.onpointerup=e=>{
 }
 view.onpointercancel=()=>{drag=null;pointers.clear()};view.onpointerleave=()=>$('tip').hidden=true
 window.onkeydown=e=>{
+ if($('displaySettings').open)return
  if(tour){
    if(e.code==='Escape'&&!e.repeat){
      if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
@@ -1671,16 +1677,32 @@ function step(f,s){
 // Depth-aware contact shadows, computed on the rendered geometry
 const postCamera=new T.OrthographicCamera(-1,1,1,-1,0,1),postScene=new T.Scene()
 const usePost=!!renderer.extensions.get('EXT_color_buffer_float')
-const buffer=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
+function makeBuffer(samples){
+ return new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
+}
+let buffer=makeBuffer(0),quality
 const vpSize=new T.Vector2()
 const pass=new T.ShaderMaterial({
- uniforms:{colorMap:{value:buffer.texture},depthMap:{value:buffer.depthTexture},invP:{value:camera.projectionMatrixInverse},size:{value:vpSize}},
+ uniforms:{smoothEdges:{value:false},colorMap:{value:buffer.texture},depthMap:{value:buffer.depthTexture},invP:{value:camera.projectionMatrixInverse},size:{value:vpSize}},
  vertexShader:`
  varying vec2 tc;
  void main(){tc=uv;gl_Position=vec4(position.xy,0.,1.);}`,
  fragmentShader:`
  varying vec2 tc;
  uniform sampler2D colorMap,depthMap;
+ uniform bool smoothEdges;
+ // Blend along the local edge, suppressing staircase pixels without blurring flat surfaces.
+ vec3 resolveEdge(vec3 mid,vec2 px){
+   vec3 a=texture2D(colorMap,tc-vec2(px.x,0.)).rgb;
+   vec3 b=texture2D(colorMap,tc+vec2(px.x,0.)).rgb;
+   vec3 c=texture2D(colorMap,tc-vec2(0.,px.y)).rgb;
+   vec3 d=texture2D(colorMap,tc+vec2(0.,px.y)).rgb;
+   vec3 lum=vec3(.2126,.7152,.0722);
+   float x=abs(dot(a-b,lum)),y=abs(dot(c-d,lum));
+   float curvature=abs(dot(.25*(a+b+c+d)-mid,lum));
+   float k=.53*smoothstep(.015,.13,curvature/(.14+dot(mid,lum)));
+   return mix(mid,.5*mix(c+d,a+b,(.001+y)/(.002+x+y)),k);
+ }
  uniform mat4 invP;
  uniform vec2 size;
  vec3 pos(vec2 uv){
@@ -1692,6 +1714,7 @@ const pass=new T.ShaderMaterial({
  vec4 c=texture2D(colorMap,tc);
  if(c.a<.003){gl_FragColor=vec4(0.);return;}
  vec2 pix=1./size;
+ if(smoothEdges&&c.a>.995)c.rgb=resolveEdge(c.rgb,pix);
  vec3 p=pos(tc);
  vec3 l=p-pos(tc-vec2(pix.x,0.)),r=pos(tc+vec2(pix.x,0.))-p;
  vec3 u=pos(tc+vec2(0.,pix.y))-p,d=p-pos(tc-vec2(0.,pix.y));
@@ -1730,11 +1753,32 @@ function renderFrame(){
  m.visible=usePost&&mode==='walk'&&nearby&&!(isTV&&livingTV.visible)
  }
  if(!usePost){renderer.render(scene,camera);return}
- renderer.getDrawingBufferSize(vpSize);buffer.setSize(vpSize.x,vpSize.y)
+ renderer.getDrawingBufferSize(vpSize)
+ const scale=Math.min(quality.scale,Math.sqrt(quality.limit*1e6/(vpSize.x*vpSize.y)))
+ vpSize.multiplyScalar(scale).round().max(minSize)
+ buffer.setSize(vpSize.x,vpSize.y)
  renderer.setRenderTarget(buffer);renderer.render(scene,camera)
  renderer.setRenderTarget(null);renderer.render(postScene,postCamera)
 }
 let tour=null
+const minSize=new T.Vector2(1,1)
+const display=graphics(renderer,usePost,(options,refresh)=>{
+ quality=options
+ for(const map of surfaces){
+   const filter=options.trilinear?T.LinearMipmapLinearFilter:T.LinearMipmapNearestFilter
+   if(map.minFilter===filter&&map.anisotropy===options.anisotropy)continue
+   map.minFilter=filter;map.anisotropy=options.anisotropy;map.needsUpdate=true
+ }
+ if(options.msaa!==buffer.samples){
+   buffer.dispose();buffer=makeBuffer(options.msaa)
+   pass.uniforms.colorMap.value=buffer.texture
+   pass.uniforms.depthMap.value=buffer.depthTexture
+ }
+ pass.uniforms.smoothEdges.value=options.edge
+ dirty=true
+ if(refresh&&tour?.paused)present(tour.time,true)
+})
+$('displaySettings').addEventListener('close',clearInput)
 const sequenceItems=[...devices,...cabinets]
 const clockText=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const labels=rooms.map(r=>r.name)
@@ -1769,6 +1813,7 @@ function startDemo(){
  const saved={mode,pose:{...pose},goal:{...goal},smooth,night,kitchen,angle,room,normalFov,
   lights:rooms.map(r=>r.on),states:moving.map(({v,on,level,opening,blocked})=>({v,on,level,opening,blocked}))}
  tour={saved,time:0,paused:false,stamp:performance.now(),draw:projector($('film'))}
+ display.mount($('player'))
  $('player').hidden=false;document.body.classList.add('showing')
  $('seek').max=duration
  $('toast').hidden=true;$('tip').hidden=true
@@ -1785,6 +1830,7 @@ function startDemo(){
 function exitDemo(){
  if(!tour)return
  if(document.fullscreenElement===$('player'))document.exitFullscreen().catch(()=>{})
+ display.mount(document.body)
  const s=tour.saved;tour=null;clearInput()
  document.body.classList.remove('showing');$('player').hidden=true
  ;({mode,pose,goal,smooth,kitchen,angle,room,normalFov}=s)
@@ -1864,6 +1910,8 @@ $('seek').oninput=e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&tour&&!tour.paused)pauseDemo()})
 function frame(t){
  requestAnimationFrame(frame)
+ display.report(t,tour?.paused)
+ if(!display.due(t))return
  let dt=Math.max(0,Math.min(.09,(t-last)/1000));last=t
  if(tour){
    const seconds=Math.max(0,(t-tour.stamp)/1000)
@@ -1915,7 +1963,7 @@ function drawScene(t){
  }
  camera.updateProjectionMatrix()
  $('compass').style.transform='rotate('+((mode==='walk'?-yaw:yaw)*180/pi)+'deg)'
- renderFrame()
+ renderFrame();display.rendered()
  if(locked()){
  const item=hit(W/2,Ht/2)
  $('aim').classList.toggle('hot',!!item)

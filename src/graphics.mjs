@@ -1,0 +1,91 @@
+const $=id=>document.getElementById(id)
+const tiers=[
+ {msaa:0,filter:1,scale:.85,limit:1.7},
+ {msaa:2,filter:4,scale:1,limit:2.5},
+ {msaa:4,filter:8,scale:1,limit:3.2},
+ {msaa:8,filter:16,scale:1.25,limit:4.2}
+]
+const storageKey='apartment.display.v1'
+export function graphics(renderer,post,apply){
+ const gl=renderer.getContext()
+ const samples=format=>Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES)||[])
+ const depths=samples(gl.DEPTH_COMPONENT24)
+ const available=post?samples(gl.RGBA16F).filter(n=>n>1&&depths.includes(n)):[]
+ const maxFilter=renderer.capabilities.getMaxAnisotropy()
+ const panel=$('displaySettings'),fps=$('fps'),rate=$('rate'),aa=$('aa'),filter=$('filter')
+ const presets=[...panel.querySelectorAll('[data-tier]')]
+ const settings={tier:2,limit:60,visible:true,aa:'auto',filter:'auto'}
+ let next=0,count=0,since=0
+ for(const n of [2,4,8])if(available.includes(n))aa.add(new Option('MSAA '+n+'×',n))
+ if(!post){
+   aa.replaceChildren(new Option(gl.getContextAttributes().antialias?'浏览器抗锯齿':'设备不支持','auto'))
+   aa.disabled=true
+ }
+ for(const n of [4,8,16])if(n<=maxFilter)filter.add(new Option('三线性 + '+n+'× 各向异性',n))
+ function valid(el,value){return [...el.options].some(o=>o.value===String(value))}
+ try{
+   const saved=JSON.parse(localStorage.getItem(storageKey))
+   if(saved&&tiers[saved.tier]&&valid(rate,saved.limit)&&valid(aa,saved.aa)&&valid(filter,saved.filter))
+     Object.assign(settings,saved)
+ }catch{}
+ function save(){try{localStorage.setItem(storageKey,JSON.stringify(settings))}catch{}}
+ function show(value){
+   settings.visible=value
+   $('showFPS').checked=value;fps.hidden=!value
+   save()
+ }
+ function sync(refresh=true){
+   const tier=tiers[settings.tier]
+   const msaa=settings.aa==='auto'?Math.max(0,...available.filter(n=>n<=tier.msaa)):+settings.aa
+   const quality=settings.filter==='auto'?tier.filter:+settings.filter
+   const anisotropy=Math.min(maxFilter,Math.max(1,quality))
+   const trilinear=quality>0
+   const edge=post&&(settings.aa==='edge'||settings.aa==='auto'&&(!msaa||settings.tier>=2))
+   aa.value=settings.aa;filter.value=settings.filter;rate.value=settings.limit
+   presets.forEach((button,i)=>button.setAttribute('aria-pressed',i===settings.tier))
+   const strategy=[msaa?'MSAA '+msaa+'×':'',edge?'边缘平滑':''].filter(Boolean).join(' + ')
+   $('appliedAA').textContent=post?strategy||'关闭':aa.selectedOptions[0].text
+   $('appliedFilter').textContent=(trilinear?'三线性':'双线性')+(anisotropy>1?' · '+anisotropy+'× 各向异性':'')
+   apply({...tier,msaa,trilinear,anisotropy,edge},refresh)
+   next=0;save()
+ }
+ presets.forEach((button,i)=>button.onclick=()=>{
+   Object.assign(settings,{tier:i,aa:'auto',filter:'auto'});sync()
+ })
+ aa.onchange=()=>{settings.aa=aa.value;sync()}
+ filter.onchange=()=>{settings.filter=filter.value;sync()}
+ rate.onchange=()=>{settings.limit=+rate.value;next=0;save()}
+ $('showFPS').onchange=e=>show(e.target.checked)
+ window.addEventListener('keydown',e=>{
+   if(e.ctrlKey&&(e.code==='KeyF'||e.key.toLowerCase()==='f')){
+     e.preventDefault();e.stopImmediatePropagation()
+     if(!e.repeat)show(!settings.visible)
+   }
+ },true)
+ $('graphics').onclick=$('tourGraphics').onclick=()=>panel.showModal()
+ $('closeSettings').onclick=()=>panel.close()
+ panel.onclick=e=>{if(e.target===panel)panel.close()}
+ show(!!settings.visible);sync(false)
+ return {
+   mount(parent){panel.close();parent.append(fps,panel)},
+   // Keep fractional deadlines so a missed callback does not halve the frame rate.
+   due(t){
+     if(!settings.limit)return true
+     const step=1000/settings.limit
+     if(t<next-1)return false
+     next=next&&t-next<step?next+step:t+step
+     return true
+   },
+   rendered(){count++},
+   report(t,paused){
+     if(!since)since=t
+     if(t-since<500)return
+     if(settings.visible){
+       const value=Math.round(1000*count/(t-since))
+       fps.textContent=paused?'0 FPS · 暂停':count?value+' FPS':'0 FPS · 静止'
+       fps.dataset.idle=String(paused||!count)
+     }
+     since=t;count=0
+   }
+ }
+}

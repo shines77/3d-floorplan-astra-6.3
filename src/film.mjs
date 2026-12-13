@@ -17,8 +17,7 @@ export function projector(canvas){
      canvas.width=prev.width=w;canvas.height=prev.height=h
    }
    if(s.index!==lastStage||resized||Math.abs(s.time-previousTime)>.45){
-     transition=!resized&&s.index===lastStage+1&&s.t<.35&&wide!=='end'&&!s.stage.continuous
-     if(transition)back.drawImage(canvas,0,0)
+     transition=!resized&&s.index===lastStage+1&&s.t<.35&&s.time-previousTime<.45&&wide!=='end'&&!s.stage.continuous
    }
    lastStage=s.index;previousTime=s.time
    if(wide){
@@ -44,6 +43,13 @@ export function projector(canvas){
      c.drawImage(plan,w/2-zoom*768,y,plan.naturalWidth*zoom,plan.naturalHeight*zoom)
    }else c.drawImage(source,0,ratio?Math.round((h-source.height)*.46):0)
    const portrait=w<h,scale=portrait?w/700:Math.min(w/1536,h/936)
+   // Dissolve the imagery alone. Never blend two sets of captions or counters.
+   const dissolve=wide==='plan'?1.16:wide==='dawn'?.42:.66
+   const remaining=s.stage.seconds-s.t
+   if(transition&&s.t<dissolve){
+     const x=s.t/dissolve
+     c.globalAlpha=1-x*x*(3-2*x);c.drawImage(prev,0,0);c.globalAlpha=1
+   }else if(remaining<.5)back.drawImage(canvas,0,0)
    const title=wide==='intro'||wide==='end'
    const ink=wide&&!s.night?'#272c2b':'#ffffff'
    const gold=wide&&!s.night?'#a66227':'#ffce94'
@@ -57,6 +63,7 @@ export function projector(canvas){
    shade.addColorStop(1,'rgba('+tint+','+(wide?.56:.8)+')')
    c.fillStyle=shade;c.fillRect(0,0,w,h)
    c.save()
+   c.globalAlpha=Math.min(1,s.index===0?1:s.t/.32,wide==='plan'?1:remaining/.25)
    c.translate(w*.045,h-(portrait?Math.max(h*.15,210*scale):67*scale))
    c.scale(scale,scale)
    function write(text,x,y,size,color,weight=500){
@@ -75,10 +82,5 @@ export function projector(canvas){
    write(String(s.index+1).padStart(2,'0')+' / '+sequence.length,21,27,20,'white',600)
    c.restore()
    c.fillStyle='#eaaa63';c.fillRect(0,h-4*scale,w*s.time/duration,4*scale)
-   const dissolve=wide==='plan'?1.16:wide==='dawn'?.42:.66
-   if(transition&&s.t<dissolve){
-     const x=s.t/dissolve
-     c.globalAlpha=1-x*x*(3-2*x);c.drawImage(prev,0,0);c.globalAlpha=1
-   }
  }
 }

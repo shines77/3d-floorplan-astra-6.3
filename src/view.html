@@ -85,6 +85,9 @@ body.showing #view{pointer-events:none;opacity:0}
 @media(max-width:830px){#tourKeys button{padding:0 9px;font-size:12px;height:32px}#tourClock{margin:0 6px;font-size:11px}}
 @media(max-width:560px){nav button{width:min(17.5vw,65px)}#tourKeys{bottom:6%;left:50%;transform:translateX(-50%);width:max-content}}
 @media(max-height:510px) and (orientation:landscape){#tourKeys{top:5%;bottom:auto}}
+#player:fullscreen{width:100vw;height:100dvh}
+@media(max-width:720px){#tourFull span{display:none}#tourKeys button{padding:0 7px;gap:4px}#tourClock{margin:0 4px}}
+@media(max-width:360px){#tourClock{display:none}}
 </style></head>
 <body><canvas id="view" tabindex="0" aria-label="三维住宅"></canvas>
 <header><div class="brand"><svg class="logo" viewBox="0 0 48 48"><path d="M4 16 24 5l20 11v19L24 46 4 35Z" stroke="none" fill="#303635"/><path d="m4 16 20 11 20-11-20-11Z" stroke="none" fill="#e69a50"/><path d="m12 20 12-6.5L36 20m-12 7v19m-12-25v9l12 6.5 12-6.5v-9" stroke="#fff" stroke-width="2.2"/></svg><div><h1>尊崇大三居</h1><div class="meta">154.8 m²<i></i>3室2厅2卫<i></i>现代风格</div></div></div>
@@ -103,7 +106,7 @@ body.showing #view{pointer-events:none;opacity:0}
 <div id="overlay" hidden><img id="blueprint" alt="尊崇大三居户型平面图" src="data:image/jpeg;base64,@plan"><button id="close" class="layer round" data-i="close" title="关闭原图"></button></div>
 <section id="player" aria-label="自动演示" hidden>
 <canvas id="film"></canvas>
-<div id="tourKeys"><span id="tourClock"></span><button id="pauseDemo"></button><button id="tourAudio" title="音效"></button><button id="exitDemo" data-i="close" title="退出演示 (Esc)">退出</button></div>
+<div id="tourKeys"><span id="tourClock"></span><button id="pauseDemo"></button><button id="tourAudio" title="音效"></button><button id="tourFull" title="全屏"></button><button id="exitDemo" data-i="close" title="退出演示 (Esc)">退出</button></div>
 <input id="seek" type="range" aria-label="演示进度" min="0" step="any" value="0">
 </section>
 <div id="loading">正在布置空间…</div>

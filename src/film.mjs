@@ -10,14 +10,14 @@ export function projector(canvas){
  const wash=document.createElement('canvas')
  wash.width=24;wash.height=32
  const blur=wash.getContext('2d')
- return (source,s,names,ratio)=>{
+ return (source,s,names,ratio,plan)=>{
    const w=source.width,h=ratio?Math.round(w*ratio):source.height,wide=s.stage.wide
    const resized=canvas.width!==w||canvas.height!==h
    if(resized){
      canvas.width=prev.width=w;canvas.height=prev.height=h
    }
    if(s.index!==lastStage||resized||Math.abs(s.time-previousTime)>.45){
-     transition=!resized&&s.index===lastStage+1&&s.t<.25&&wide!=='end'
+     transition=!resized&&s.index===lastStage+1&&s.t<.35&&wide!=='end'&&!s.stage.continuous
      if(transition)back.drawImage(canvas,0,0)
    }
    lastStage=s.index;previousTime=s.time
@@ -33,7 +33,16 @@ export function projector(canvas){
      c.drawImage(wash,-w*.2,-h*.2,w*1.4,h*1.4);c.restore()
      c.fillStyle='#12171899';c.fillRect(0,0,w,h)
    }
-   c.drawImage(source,0,ratio?Math.round((h-source.height)*.46):0)
+   if(wide==='plan'){
+     // Register the photo's floor-plan centre to the north-up model, then reveal the sheet.
+     const t=Math.max(0,Math.min(1,(s.t-1.08)/2.8)),k=t*t*(3-2*t)
+     const fit=Math.min(w/plan.naturalWidth,h/plan.naturalHeight)*.965
+     const start=Math.min(w/1280,h/1120)
+     const zoom=start+(fit-start)*k
+     const y=h*(ratio?.46:.5)-zoom*(1169-145*k)
+     c.fillStyle='#faf9f7';c.fillRect(0,0,w,h)
+     c.drawImage(plan,w/2-zoom*768,y,plan.naturalWidth*zoom,plan.naturalHeight*zoom)
+   }else c.drawImage(source,0,ratio?Math.round((h-source.height)*.46):0)
    const portrait=w<h,scale=portrait?w/700:Math.min(w/1536,h/936)
    const title=wide==='intro'||wide==='end'
    const ink=wide&&!s.night?'#272c2b':'#ffffff'
@@ -66,8 +75,9 @@ export function projector(canvas){
    write(String(s.index+1).padStart(2,'0')+' / '+sequence.length,21,27,20,'white',600)
    c.restore()
    c.fillStyle='#eaaa63';c.fillRect(0,h-4*scale,w*s.time/duration,4*scale)
-   if(transition&&s.t<.42){
-     const x=s.t/.42
+   const dissolve=wide==='plan'?1.16:wide==='dawn'?.42:.66
+   if(transition&&s.t<dissolve){
+     const x=s.t/dissolve
      c.globalAlpha=1-x*x*(3-2*x);c.drawImage(prev,0,0);c.globalAlpha=1
    }
  }

@@ -1293,7 +1293,7 @@ function walkFov(base){
  // Fit the unzoomed lens to the viewport, then apply the user's focal-length change.
  const aspect=vw/Ht,rad=pi/360
  const vertical=(normalFov+10*Math.max(0,1-aspect))*rad
- const fitted=Math.min(Math.tan(vertical),Math.tan(84*rad)/aspect)
+ const fitted=Math.min(Math.tan(vertical),Math.tan((tour?94:84)*rad)/aspect)
  const zoomed=fitted*Math.tan(base*rad)/Math.tan(normalFov*rad)
  return Math.atan(Math.min(zoomed,Math.tan(96*rad)/aspect))/rad
 }
@@ -1584,7 +1584,10 @@ view.onpointerup=e=>{
 view.onpointercancel=()=>{drag=null;pointers.clear()};view.onpointerleave=()=>$('tip').hidden=true
 window.onkeydown=e=>{
  if(tour){
-   if(e.code==='Escape')exitDemo()
+   if(e.code==='Escape'&&!e.repeat){
+     if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+     else exitDemo()
+   }
    if(e.code==='Space'){e.preventDefault();if(!e.repeat)pauseDemo()}
    return
  }
@@ -1713,7 +1716,25 @@ function demoControls(){
  $('tourAudio').title=mute?'开启音效':'关闭音效'
  $('tourAudio').ariaLabel=$('tourAudio').title
 }
+function fullControl(){
+ const active=!!document.fullscreenElement
+ $('tourFull').innerHTML=icon('full')+'<span>'+(active?'退出全屏':'全屏')+'</span>'
+ $('tourFull').title=active?'退出全屏':'全屏'
+ $('tourFull').setAttribute('aria-label',$('tourFull').title)
+ $('tourFull').setAttribute('aria-pressed',String(active))
+}
+$('tourFull').onclick=async()=>{
+ try{
+   if(document.fullscreenElement)await document.exitFullscreen()
+   else await $('player').requestFullscreen()
+ }catch{
+   $('tourFull').title='当前浏览器无法切换全屏'
+   $('tourFull').querySelector('span').textContent='暂不支持'
+ }
+}
+document.addEventListener('fullscreenchange',fullControl)
 function startDemo(){
+ fullControl()
  if(tour)return
  initAudio();clearInput()
  const saved={mode,pose:{...pose},goal:{...goal},smooth,night,kitchen,angle,room,normalFov,
@@ -1734,6 +1755,7 @@ function startDemo(){
 }
 function exitDemo(){
  if(!tour)return
+ if(document.fullscreenElement===$('player'))document.exitFullscreen().catch(()=>{})
  const s=tour.saved;tour=null;clearInput()
  document.body.classList.remove('showing');$('player').hidden=true
  ;({mode,pose,goal,smooth,kitchen,angle,room,normalFov}=s)
@@ -1768,6 +1790,16 @@ function present(time,seeking=false){
    }
  })
  if(changed)updateMap()
+ passages.forEach((it,i)=>{
+   const v=s.openings.get(i)||0
+   if(it.v===v)return
+   if(!seeking&&v>0&&it.v===0&&v<1){
+     it.opening=true;sound?.effect(it)
+   }
+   it.on=v>0;it.v=v;it.level=Math.round(it.max*v)
+   animateTo(it,v)
+   renderer.shadowMap.needsUpdate=true
+ })
  sequenceItems.forEach((it,i)=>{
    const state=s.levels.get(i),on=!!state?.on,v=state?.v||0
    if(it.on!==on){
@@ -1783,7 +1815,7 @@ function present(time,seeking=false){
  if(time>=duration){tour.paused=true;demoControls()}
  if(changed||seeking||tour.paused)sound?.mix(mute||tour.paused)
  drawScene(time*1000)
- tour.draw(view,s,labels,innerWidth<innerHeight?innerHeight/innerWidth:0)
+ tour.draw(view,s,labels,innerWidth<innerHeight?innerHeight/innerWidth:0,$('blueprint'))
  $('seek').value=time
  const stamp=clockText(time)+' / '+clockText(duration)
  if($('tourClock').textContent!==stamp)$('tourClock').textContent=stamp

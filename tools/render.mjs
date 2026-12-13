@@ -3,11 +3,11 @@ import {chromium} from 'playwright'
 import {mkdirSync,openSync,writeSync,closeSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
-import {duration} from '../src/tour.mjs'
+import {duration,fps} from '../src/tour.mjs'
 mkdirSync('.cache',{recursive:true})
-const fps=24,frames=Math.round(duration*fps)
+const frames=Math.round(duration*fps)
 const browser=await chromium.launch({channel:'msedge',args:['--enable-gpu','--use-angle=d3d11','--ignore-gpu-blocklist','--disable-background-timer-throttling']})
-const fd=openSync('.cache/tour.h264','w')
+const fd=openSync('.cache/tour-v2.h264','w')
 try{
  const page=await browser.newPage({offline:true,viewport:{width:1920,height:1080}})
  page.on('pageerror',e=>console.error(e))

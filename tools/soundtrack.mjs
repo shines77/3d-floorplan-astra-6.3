@@ -55,10 +55,18 @@ for(const [seconds,g] of [[.037,.17],[.071,.14],[.143,.13],[.263,.135],[.399,.11
  for(let i=lag;i<pcm.length;i++)pcm[i]+=g*pcm[(i-lag)^1]
 }
 const tap=cues()
-for(const {time,id,on} of tap){
+for(const {time,id,on,door} of tap){
  const pan=[-.08,-.22,.22,.18,-.26,.22,-.23][id]||0
  const end=tap.find(e=>e.id===id&&e.time>time&&!e.on)
- if(id===0&&on){
+ if(id===-2){
+   let low=0
+   const length=door>=7?1.06:.88
+   voice(time+.04,length,pan,door>=7?.067:.039,t=>{
+     low+=.095*(noise()-low)
+     return low*Math.sin(Math.PI*t/length)*(.85+.15*Math.sin(t*47))
+   })
+   voice(time+.09,.27,pan,.038,t=>Math.sin(tau*t*(235-160*t))*Math.exp(-t*20))
+ }else if(id===0&&on){
    let low=0,mid=0
    const len=end.time-time+.24
    voice(time+.06,len,pan,.112,t=>{
@@ -83,4 +91,4 @@ for(let i=0;i<n;i++){
  const g=Math.max(0,Math.min(1,i/(rate*.31),(n-i)/(rate*2.18)))
  pcm[2*i]*=g;pcm[2*i+1]*=g
 }
-writeFileSync('.cache/tour.f32',new Uint8Array(pcm.buffer))
+writeFileSync('.cache/tour-v2.f32',new Uint8Array(pcm.buffer))

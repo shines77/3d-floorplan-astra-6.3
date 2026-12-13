@@ -1,12 +1,13 @@
 // Original instrumental bed and synchronised foley for the MP4.
-import {audioPath} from './export-paths.mjs'
-import {duration,cues} from '../src/tour.mjs'
+import {exportJob} from './export-paths.mjs'
 import clips from './hinge-clips.cjs'
 import {doorClip,cabinetTravel,hingeKey,hingePCM,hingeRate} from '../src/door-audio.mjs'
-import {writeFileSync} from 'node:fs'
+import {mkdirSync,writeFileSync} from 'node:fs'
 import {compose} from '../src/score.mjs'
+const {audioPath,duration,cues,score}=exportJob(process.argv[2])
+mkdirSync('.cache',{recursive:true})
 const rate=48000
-const {pcm,tau,voice,noise,finish}=compose(rate,duration)
+const {pcm,tau,voice,noise,finish}=compose(rate,duration,null,score)
 function mechanism(time,pan,kind,opening,travel){
  for(const stop of [false,true]){
    const wave=doorClip(kind,opening,stop,rate)

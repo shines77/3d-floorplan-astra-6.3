@@ -11,7 +11,7 @@
     "test:spatial": "node output/playwright/spatial.cjs",
     "build": "node build.cjs",
     "screenshots": "node build.cjs && node output/playwright/showcase.mjs",
-    "video": "node build.cjs && node tools/render.mjs && node tools/soundtrack.mjs && node tools/encode.mjs"
+    "video": "node tools/video.mjs"
   },
   "keywords": [],
   "type": "commonjs",

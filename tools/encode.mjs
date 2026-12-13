@@ -1,10 +1,10 @@
 import {execFileSync} from 'node:child_process'
 import {mkdirSync} from 'node:fs'
-import {fps,audioPath,videoPath,moviePath as file} from './export-paths.mjs'
-import {duration} from '../src/tour.mjs'
+import {exportJob,fps} from './export-paths.mjs'
+const {audioPath,videoPath,moviePath:file,duration}=exportJob(process.argv[2])
 mkdirSync('output',{recursive:true})
 execFileSync('ffmpeg',[
- '-hide_banner','-loglevel','warning','-y','-r',String(fps),'-f','h264','-i',videoPath,
+ '-hide_banner','-loglevel','warning','-n','-r',String(fps),'-f','h264','-i',videoPath,
  '-f','f32le','-ar','48000','-ac','2','-i',audioPath,
  '-c:v','libx264','-threads','6','-preset','fast','-crf','17','-pix_fmt','yuv420p',
  '-maxrate','24M','-bufsize','48M','-g',String(2*fps),'-r',String(fps),

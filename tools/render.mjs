@@ -3,8 +3,8 @@ import {chromium} from 'playwright'
 import {mkdirSync,openSync,writeSync,closeSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
-import {videoPath,fps} from './export-paths.mjs'
-import {duration} from '../src/tour.mjs'
+import {exportJob,fps} from './export-paths.mjs'
+const {version,videoPath,duration}=exportJob(process.argv[2])
 mkdirSync('.cache',{recursive:true})
 const frames=Math.round(duration*fps)
 const browser=await chromium.launch({channel:'msedge',args:['--enable-gpu','--use-angle=d3d11','--ignore-gpu-blocklist','--disable-background-timer-throttling']})
@@ -23,8 +23,10 @@ try{
  if(preset!=='极致'||await page.getAttribute('html','lang')!=='zh-CN')throw Error('Expected Chinese Ultra preset')
  console.log(preset,await page.innerText('#appliedAA'),await page.innerText('#appliedFilter'),fps+' FPS')
  await page.click('#closeSettings')
+ await page.selectOption('#tourVersion',version)
  await page.click('#demo')
  await page.click('#pauseDemo')
+ if(+await page.getAttribute('#seek','max')!==duration)throw Error('Unexpected tour duration')
  await page.evaluate(async({fps,frames})=>{
    const film=document.querySelector('#film'),seek=document.querySelector('#seek')
    delete film.dataset.debugFrame

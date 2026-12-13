@@ -1,4 +1,5 @@
 import {cabinetTravel} from './door-audio.mjs'
+import {panShots} from './pan-tour.mjs'
 
 // Local seconds, x, z, compass heading, downward tilt, eye height, vertical FOV.
 // A numeric heading adds a stationary pan. A null heading joins immediately,
@@ -19,8 +20,7 @@ export const lightOrder=[0,1,4,5,6,2,3,7,8,9,10,11]
 const lampTime=k=>(8+5*k)/6
 const orbitDuration=lampTime(11)+3
 const sinkApproach=2.2
-export const sequence=[
- wide('尊崇大三居',8,'intro'),
+const tracking=[
  room('玄关',3,6.55,[
    [0,4.76,-1.4,177,6,1.51,58],[1.15,4.78,-1.16,179,7,1.51,59],
    [2.95,4.81,.55,181,8,1.5,59],[4.85,4.86,2.64,175,8,1.5,59]
@@ -84,17 +84,12 @@ export const sequence=[
  ],[7.87,10.43,240,9,1.42,59],245,{doors:[[9,.69,1.21]]}),
  room('客厅',0,2.5,[[0,9.19,4.63,241,9,1.54,59]],[8.64,4.48,227,9,1.49,59],212,{night:true}),
  room('餐厅',1,2.5,[[0,8.18,4.63,-23,8,1.53,58]],[7.14,4.72,-5,8,1.5,58],9,{night:true}),
- room('主卧',4,2.5,[[0,11.06,8.85,42,10,1.46,60]],[11.56,8.79,51,10,1.43,58],62,{night:true}),
- wide('全屋 · 逐区亮灯',orbitDuration,'lights',true),
- wide('日景 · 自然采光',5,'dawn'),
- wide('尊崇大三居',1.5,'end'),
- wide('原始户型平面图',6.5,'plan')
+ room('主卧',4,2.5,[[0,11.06,8.85,42,10,1.46,60]],[11.56,8.79,51,10,1.43,58],62,{night:true})
 ]
 const clamp=t=>Math.max(0,Math.min(1,t))
 const smooth=t=>t*t*(3-2*t)
-export let duration=0
-for(const [i,stage] of sequence.entries()){
- const previous=sequence[i-1]
+for(const [i,stage] of tracking.entries()){
+ const previous=tracking[i-1]
  if(previous?.joins){
    stage.continuous=true
    stage.keys.unshift([0,...previous.keys.at(-1).slice(1)])
@@ -110,11 +105,28 @@ for(const [i,stage] of sequence.entries()){
    }
  }
 }
-// The entry and living-room splines determine their own playback lengths.
-for(const stage of sequence){
- stage.start=duration
- duration=Math.round((duration+stage.seconds)*1000)/1000
+// Each cut owns its timestamps, including the shared intro and finale.
+function timeline(shots,beat){
+ const sequence=[
+   wide('尊崇大三居',8,'intro'),...shots,
+   wide('全屋 · 逐区亮灯',orbitDuration,'lights',true),
+   wide('日景 · 自然采光',5,'dawn'),
+   wide('尊崇大三居',1.5,'end'),
+   wide('原始户型平面图',6.5,'plan')
+ ]
+ let duration=0
+ for(const stage of sequence){
+   stage.start=duration
+   duration=Math.round((duration+stage.seconds)*1000)/1000
+ }
+ const score=beat?{beat,night:sequence.find(s=>s.night).start,lights:sequence.at(-4).start,dawn:sequence.at(-3).start}:null
+ return {sequence,duration,score,sample:(time,aspect)=>sampleAt(sequence,time,aspect),cues:()=>eventsFor(sequence)}
 }
+export const tours={
+ 'v5.1':timeline(tracking),
+ 'v3.1':timeline(panShots,147/160)
+}
+export const {sequence,duration,sample,cues}=tours['v5.1']
 
 // Shape-preserving Hermite splines avoid overshooting jambs at tight corners.
 function camera({keys,beforeKey,afterKey},t){
@@ -164,7 +176,7 @@ function planWalk(stage,wait=0){
  const travel=lead+length/cruise
  stage.travel=Math.round(travel*1000)/1000
  stage.seconds=stage.travel+stage.hold
- stage.walk=t=>{
+ stage.motion=t=>{
    if(t>=stage.travel)return camera(stage,end)
    const elapsed=(t-wait)*(travel-wait)/(stage.travel-wait)
    if(elapsed<=0)return camera(stage,0)
@@ -183,7 +195,7 @@ function planWalk(stage,wait=0){
  }
 }
 
-export function sample(time,aspect=16/9){
+function sampleAt(sequence,time,aspect=16/9){
  const index=Math.max(0,sequence.findLastIndex(s=>time>=s.start))
  const stage=sequence[index],{zone,wide,night,seconds,keys,actions,doors}=stage
  const t=time-stage.start,u=clamp(t/seconds)
@@ -205,7 +217,7 @@ export function sample(time,aspect=16/9){
      detail=lights.length===0?'全屋熄灯':lights.length===12?'全屋亮灯':''
    }
  }else{
-   pose=stage.walk?stage.walk(cameraTime):camera(stage,cameraTime)
+   pose=stage.motion?stage.motion(cameraTime):camera(stage,cameraTime)
    if(night){
      if(t>=1.54)lights.push(zone)
      detail=lights.length?'灯光开启':'灯光关闭'
@@ -221,7 +233,7 @@ export function sample(time,aspect=16/9){
  return {stage,index,time,t,cameraTime,tvTime,zone,night:!!night,pose,lights,levels,openings,detail}
 }
 
-export function cues(){
+function eventsFor(sequence){
  const events=[]
  for(const s of sequence){
    for(const [id,on,off] of s.actions||[]){

@@ -1,9 +1,8 @@
 import {t,locale} from './i18n.mjs'
-import {duration,sequence} from './tour.mjs'
 
 // Composite the live WebGL image and its chapter captions on the same animation frame.
 // Controls live outside this surface so an exported film never includes player chrome.
-export function projector(canvas){
+export function projector(canvas,{duration,sequence}){
  const c=canvas.getContext('2d',{alpha:false})
  const prev=document.createElement('canvas')
  const back=prev.getContext('2d',{alpha:false})

@@ -1,9 +1,9 @@
 import {compose} from './score.mjs'
 
 // Synthesize once off the main thread. 24 kHz is sufficient for the piano and pad harmonics.
-export function prepareMusic(seconds,onBar){
+export function prepareMusic({duration,score},onBar){
  const rate=24000
- const code=`const score=(${compose.toString()})(${rate},${seconds},bar=>postMessage(bar))
+ const code=`const score=(${compose.toString()})(${rate},${duration},bar=>postMessage(bar),${JSON.stringify(score)})
  score.finish()
  postMessage(score.pcm,[score.pcm.buffer])`
  const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}))

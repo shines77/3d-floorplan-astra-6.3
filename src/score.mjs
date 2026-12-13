@@ -1,7 +1,7 @@
 // Self-contained DSP shared by the export and the offline player's worker.
-export function compose(rate,duration,onBar){
+export function compose(rate,duration,onBar,score){
   const n=rate*duration,pcm=new Float32Array(n*2)
-  const tau=Math.PI*2,beat=duration/160
+  const tau=Math.PI*2,beat=score?.beat??duration/160
   let seed=1551
   function noise(){seed=Math.imul(seed,1664525)+1013904223>>>0;return seed/2147483648-1}
   // Reuse dry notes, leaving pan, dynamics and the end-of-track fade per voice.
@@ -46,14 +46,21 @@ export function compose(rate,duration,onBar){
      key(start+.034*j,midi,.024*vol,pan,.91)
    }
    if(bar===39){key(start+.32,74,.063,0,1.65);onBar?.(40);break}
+   // Let the room switches breathe, then answer the melody an octave above
+   // the pad as the apartment lights up. Keep the original piano pulse.
+   const quiet=score&&start>=score.night&&start<score.lights
+   if(score&&start>=score.lights&&start<score.dawn){
+     key(start+beat,c[3]+12,.018,-.23,1.12)
+     key(start+beat*3,c[4]+12,.022,.23,1.18)
+   }
    const melody=motifs[k]
    const pattern=bar%3===0?[0,1.5,2.5,3.5]:[.5,1.5,2,3]
    for(let j=0;j<melody.length;j++){
      if(bar<2&&j>0||bar>=8&&bar<16&&j%2||bar%8===7&&j>1)continue
      const note=melody[j]+(bar>=16&&bar<24?-12:0)
-     key(start+beat*pattern[j]+.02*noise(),note,(.043+.006*noise())*vol,.22*noise(),1.06)
+     key(start+beat*pattern[j]+.02*noise(),note,(.043+.006*noise())*vol*(quiet?.72:1),.22*noise(),1.06)
    }
-   if(bar>2&&bar<38){
+   if(bar>2&&bar<38&&!quiet){
      key(start+beat*2.5,c[2],.024*vol,-.33,.7)
      key(start+beat*3.5,c[3],.022*vol,.34,.75)
    }

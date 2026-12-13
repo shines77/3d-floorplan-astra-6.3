@@ -13,6 +13,7 @@ const en={
  '智能家居':'Home controls','收起控制面板':'Hide controls',
  '分区照明':'Lights','厨房设备':'Kitchen','房门':'Doors',
  '全屋':'Overview','俯视':'Top view','漫游':'Walk','原图':'Plan','自动演示':'Tour',
+ '演示版本':'Tour style','移镜版':'Tracking','横摇版':'Panning',
  '缩小':'Zoom out','放大':'Zoom in','复位视角':'Reset view',
  '锁定鼠标':'Lock pointer','拖动环视':'Drag to look','轻点前进':'Tap to walk',
  '拖动平移':'Drag to pan','拖动旋转':'Drag to orbit','双指缩放':'Pinch to zoom',

@@ -1,5 +1,5 @@
 import {initLanguage,t as tr,control,itemName,locale} from './i18n.mjs'
-import {sample,sequence,duration} from './tour.mjs'
+import {tours} from './tour.mjs'
 import {prepareMusic,Transport} from './music.mjs'
 import {PointerMotion} from './motion.mjs'
 import {graphics} from './graphics.mjs'
@@ -17,7 +17,7 @@ const $=id=>document.getElementById(id),V=T.Vector3, pi=Math.PI, tau=2*pi, sin=M
 let seed=458
 const rand=()=>((seed=seed*16807%2147483647)/2147483647), pick=a=>a[Math.floor(rand()*a.length)]
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,1,.025,150)
-let tour=null,soundtrack
+let tour=null
 initLanguage(refreshLanguage)
 // Let each stage paint before starting the next synchronous batch.
 async function loading(done,task){
@@ -34,19 +34,38 @@ function musicStatus(message,ready=false,values){
  $('loadTrack').textContent=$('mixStatus').textContent=tr(message,values)
  $('mixStatus').hidden=ready
 }
-if(window.AudioContext)prepareMusic(duration,bar=>musicStatus(bar<40?'后台合成配乐 · {bar} / 40 小节':'正在混合立体声与混响',false,{bar})).then(buffer=>{
- musicStatus('演示配乐已就绪',true)
- soundtrack=buffer
- // A slow worker may finish after playback has started or the user has sought.
- if(!tour)return
- tour.transport.buffer=buffer
- $('musicSwitch').disabled=$('musicLevel').disabled=false
- if(!tour.paused)tour.transport.play(tour.time)
-}).catch(err=>{
- musicStatus('演示配乐不可用，可继续浏览')
- console.warn('Music unavailable',err)
+// The score spans 40 bars. Cache each tempo separately and ignore late worker
+// notifications for a cut the viewer has already left.
+const scores=new Map()
+function selectedTour(){return tour?.timeline??tours[$('tourVersion').value]}
+function showScore(track){
+ if(track!==scores.get(selectedTour()))return
+ if(track.error)musicStatus('演示配乐不可用，可继续浏览')
+ else if(track.buffer)musicStatus('演示配乐已就绪',true)
+ else musicStatus(track.bar<40?'后台合成配乐 · {bar} / 40 小节':'正在混合立体声与混响',false,{bar:track.bar})
+}
+function loadScore(timeline){
+ if(!window.AudioContext){musicStatus('浏览器不支持音频，可继续浏览');return}
+ if(scores.has(timeline)){showScore(scores.get(timeline));return}
+ const track={bar:0}
+ scores.set(timeline,track)
+ showScore(track)
+ return prepareMusic(timeline,bar=>{track.bar=bar;showScore(track)}).then(buffer=>{
+   track.buffer=buffer
+   showScore(track)
+   if(tour?.timeline!==timeline)return
+   tour.transport.buffer=buffer
+   $('musicSwitch').disabled=$('musicLevel').disabled=false
+   if(!tour.paused)tour.transport.play(tour.time)
+ }).catch(err=>{
+   track.error=true;showScore(track)
+   console.warn('Music unavailable',err)
+ })
+}
+$('tourVersion').onchange=()=>loadScore(selectedTour())
+loadScore(selectedTour())?.then(()=>{
+ for(const timeline of Object.values(tours))if(!scores.has(timeline))loadScore(timeline)
 })
-else musicStatus('浏览器不支持音频，可继续浏览')
 await loading(0,'正在初始化三维引擎与光照')
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance',canvas:$('view')})
 renderer.shadowMap.enabled=true
@@ -1939,7 +1958,7 @@ $('player').addEventListener('pointerdown',e=>{
  if(!e.target.closest('#mixPanel,#mixToggle'))mixPanel(false)
 })
 function demoControls(){
- const ended=tour.time>=duration
+ const ended=tour.time>=tour.timeline.duration
  $('pauseDemo').innerHTML=icon(tour.paused?'play':'pause')+tr(ended?'重播':tour.paused?'继续':'暂停')
  $('tourAudio').innerHTML=icon(mute?'mute':'volume')
  $('tourAudio').title=tr(mute?'开启音效':'关闭音效')
@@ -1983,12 +2002,13 @@ function startDemo(){
  initAudio();clearInput()
  const saved={mode,pose:{...pose},goal:{...goal},smooth,night,kitchen,angle,room,normalFov,
   lights:rooms.map(r=>r.on),states:moving.map(({v,on,level,opening,blocked})=>({v,on,level,opening,blocked}))}
- tour={saved,time:0,paused:false,transport:new Transport(sound?.ctx,soundtrack),draw:projector($('film'))}
+ const timeline=selectedTour(),soundtrack=scores.get(timeline)?.buffer
+ tour={saved,timeline,time:0,paused:false,transport:new Transport(sound?.ctx,soundtrack),draw:projector($('film'),timeline)}
  $('musicSwitch').disabled=$('musicLevel').disabled=!soundtrack
  mixPanel(false);mixAudio()
  display.mount($('player'))
  $('player').hidden=false;document.body.classList.add('showing')
- $('seek').max=duration
+ $('seek').max=timeline.duration
  $('toast').hidden=true;$('tip').hidden=true
  for(const it of moving){
    const v=it===passages[7]?1:0
@@ -2018,7 +2038,7 @@ function exitDemo(){
 }
 function pauseDemo(){
  if(!tour)return
- if(tour.time>=duration){tour.paused=false;present(0,true)}
+ if(tour.time>=tour.timeline.duration){tour.paused=false;present(0,true)}
  else tour.paused=!tour.paused
  if(tour.paused)tour.transport.stop()
  else tour.transport.play(tour.time)
@@ -2027,6 +2047,7 @@ function pauseDemo(){
 }
 function present(time,seeking=false){
  if(seeking)sound?.stopDoors()
+ const {sample,sequence,duration}=tour.timeline
  const s=sample(time,W/Ht),prior=tour.time
  tour.time=time;tour.tvTime=s.tvTime
  const nextMode=s.stage.wide?'home':'walk'
@@ -2098,7 +2119,7 @@ function frame(t){
  if(t===null)return
  let dt=Math.max(0,Math.min(.09,(t-last)/1000));last=t
  if(tour){
-   if(!tour.paused)present(clamp(tour.transport.position(t),0,duration))
+   if(!tour.paused)present(clamp(tour.transport.position(t),0,tour.timeline.duration))
    return
  }
  if(mode==='walk'&&$('overlay').hidden){

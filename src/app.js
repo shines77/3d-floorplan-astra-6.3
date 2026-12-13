@@ -960,7 +960,7 @@ view.onpointermove=e=>{
  let dx=e.clientX-drag.x,dy=e.clientY-drag.y
  drag.dist+=Math.hypot(dx,dy);drag.x=e.clientX;drag.y=e.clientY
  if(mode==='walk'){
- goal.yaw-=dx*.0043;goal.pitch=clamp(goal.pitch+dy*.0043,-1.34,1.45)
+ goal.yaw+=dx*(e.pointerType==='mouse'?.0043:-.0043);goal.pitch=clamp(goal.pitch+dy*.0043,-1.34,1.45)
  }else if(drag.pan||mode==='plan'){
  let f=goal.r*2*Math.tan(goal.fov*pi/360)/Ht
  goal.x-=f*(dx*cos(goal.yaw)-dy*sin(goal.yaw));goal.z-=f*(dy*cos(goal.yaw)+dx*sin(goal.yaw))

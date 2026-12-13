@@ -475,6 +475,7 @@ function doorway(name,x,z,width,a=0,direction=-1,{main=false,flushPull=false}={}
  const it=action(name,p,'passage',v=>axis.rotation.y=direction*it.sweep*v)
  it.sweep=pi
  it.handleOffset=flushPull?-direction*.035:0
+ it.take=passages.length%2
  bindLeaf(it,slab,w,thickness+.002)
  passages.push(it)
 }
@@ -916,6 +917,7 @@ function entryUnit(x,z,a,w,depth,n,shoe=false){
  const item=action(title+' '+String(i+1).padStart(2,'0'),p,'door',v=>pivot.rotation.y=-s*1.51*v)
  bindLeaf(item,leaf,ww,.043)
  item.section=title;item.upper=!!y;item.sourceY=y+pull
+ item.take=entryDoors.length%2
  entryDoors.push(item)
  }
  }
@@ -1126,7 +1128,7 @@ function cupboard(x,z,a,w,n,upper=false,sink=false,signs=[]){
  const id=cabinets.filter(c=>c.upper===upper).length+1
  let it=action((upper?'吊柜 ':'地柜 ')+String(id).padStart(2,'0'),p,'door',v=>hinge.rotation.y=-s*1.49*v)
  bindLeaf(it,leaf,ww,.048)
- it.upper=upper;it.hingeSound=true;cabinets.push(it)
+ it.upper=upper;it.take=cabinets.length%2;cabinets.push(it)
  }
  if(upper)box(0,-.031,.105,w-.026,.026,.044,bulb(2),.006,g)
 }
@@ -1329,7 +1331,7 @@ window.addEventListener('keydown',initAudio)
 function motionRate(it){return it.leaves?(it.kind==='passage'?1.53/it.max:2.09):5.88}
 function fx(it){
  if(it.leaves)sound?.listen(mode==='walk',pose)
- sound?.effect(it,it.leaves?Math.abs(destination(it)-it.v)/motionRate(it):undefined)
+ sound?.effect(it,it.leaves?Math.abs(destination(it)-it.v)/motionRate(it):undefined,it.v===0)
  sound?.mix(mute)
 }
 function footsteps(distance,x,z,yaw){

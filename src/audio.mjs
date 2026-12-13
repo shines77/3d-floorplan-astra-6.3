@@ -1,5 +1,5 @@
 import {Propagation,RoomResponse,roomAt} from './acoustics.mjs'
-import {doorClip} from './door-audio.mjs'
+import {doorClip,hingeKey,hingePCM,hingeRate} from './door-audio.mjs'
 
 // Web Audio uses the same right-handed, metre-based coordinates as the scene.
 export class ApartmentAudio {
@@ -150,15 +150,12 @@ export class ApartmentAudio {
     this.playingDoors.clear()
   }
 
-  mechanical(it,stop,seconds){
-    const kind=it.sliding?'slider':it.kind==='fridge'?'fridge':'cabinet'
-    const opening=it.sliding?it.opening:it.on
-    const key=[kind,opening,stop].join('/')
+  playDoor(it,key,rate,makeWave,seconds){
     const c=this.ctx
     let buffer=this.doorBuffers.get(key)
     if(!buffer){
-      const wave=doorClip(kind,opening,stop,c.sampleRate)
-      buffer=c.createBuffer(1,wave.length,c.sampleRate)
+      const wave=makeWave()
+      buffer=c.createBuffer(1,wave.length,rate)
       buffer.copyToChannel(wave,0)
       this.doorBuffers.set(key,buffer)
     }
@@ -174,31 +171,28 @@ export class ApartmentAudio {
     src.start()
   }
 
-  hinge(it,stop){
-    const out=this.source(it)
-    if(!stop){
-      const opening=it.kind==='passage'?it.opening:it.on
-      // Keep the shorter cabinet attack audible under the score without boosting the latch.
-      const level=it.hingeSound?1.58:1
-      this.burst(1800,.076,.21*level,out)
-      this.tone(412,164,.103,.12*level,'triangle',0,out)
-      this.burst(286,.58,.121*level,out,.047)
-      this.tone(opening?201:301,opening?316:177,.432,.049*level,'triangle',.068,out)
-    }else{
-      this.burst(550,.115,it.on?.079:.196,out)
-      this.tone(148,52,.239,it.on?.061:.204,'sine',0,out)
-      if(!it.on)this.tone(612,197,.054,.082,'triangle',.028,out)
-    }
+  mechanical(it,stop,seconds){
+    const kind=it.sliding?'slider':'fridge',opening=it.sliding?it.opening:it.on
+    const rate=this.ctx.sampleRate
+    this.playDoor(it,[kind,opening,stop].join('/'),rate,()=>doorClip(kind,opening,stop,rate),seconds)
   }
 
-  door(it,stop,seconds){
-    if(it.hingeSound||it.kind==='passage'&&!it.sliding)this.hinge(it,stop)
-    else this.mechanical(it,stop,seconds)
+  hinge(it,stop,fromClosed){
+    // Only the frame catches the latch. Intermediate stops have no impact.
+    if(stop&&it.on)return
+    const action=stop?'close':it.on&&fromClosed?'open':'swing'
+    const key=hingeKey(it.kind==='door',action,it.take)
+    this.playDoor(it,key,hingeRate,()=>hingePCM(__HINGES__,key))
   }
 
-  effect(it,seconds){
+  door(it,stop,seconds,fromClosed=true){
+    if(it.sliding||it.kind==='fridge')this.mechanical(it,stop,seconds)
+    else this.hinge(it,stop,fromClosed)
+  }
+
+  effect(it,seconds,fromClosed=true){
     if(this.muted)return
-    if(it.leaves)return this.door(it,false,seconds)
+    if(it.leaves)return this.door(it,false,seconds,fromClosed)
     const out=this.source(it)
     if(it.kind==='gas'&&it.on){
       for(let i=0;i<3;i++)this.tone(1412,86,.065,.13,'triangle',i*.088,out)

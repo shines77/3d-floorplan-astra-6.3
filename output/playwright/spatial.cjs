@@ -8,7 +8,7 @@ const code=esbuild.buildSync({
   stdin:{contents:fs.readFileSync('src/app.js','utf8')+
     '\nObject.assign(window,{renderer,mirrors,getBuffer:()=>buffer,pass,burners,drawScene,invalidate:()=>dirty=true,space,rooms,passages,animateTo,sequenceItems,sequence,present,sample,duration,moveLeaf,enter,devices,hit,toggle,instruction,entryDoors,getPose:()=>pose,getSound:()=>sound})',
     resolveDir:require('path').resolve('src')},
-  bundle:true,format:'esm',target:'es2022',define:{__RESIDENCE_MAPS__:JSON.stringify(maps)},write:false
+  bundle:true,format:'esm',target:'es2022',define:{__HINGES__:JSON.stringify(require('../../tools/hinge-clips.cjs')),__RESIDENCE_MAPS__:JSON.stringify(maps)},write:false
 }).outputFiles[0].text
 
 ;(async()=>{
@@ -211,20 +211,24 @@ const code=esbuild.buildSync({
       const click=selector=>document.querySelector(selector).click()
       click('#kitchen')
       enter(2,1)
-      const events=[]
+      const events=[],clips=[],playDoor=audio.playDoor.bind(audio)
+      audio.playDoor=(item,key,...args)=>{
+        clips.push(key)
+        playDoor(item,key,...args)
+      }
       for(const type of ['mechanical','hinge']){
         const play=audio[type].bind(audio)
-        audio[type]=(item,stop,seconds)=>{
-          if(item.kind==='door'&&type!=='hinge')throw Error(item.label+' must use the room hinge sound')
+        audio[type]=(item,stop,...args)=>{
+          if(item.kind==='door'&&type!=='hinge')throw Error(item.label+' must use recorded cabinet audio')
           events.push({item,stop,v:item.v})
-          play(item,stop,seconds)
+          play(item,stop,...args)
         }
       }
       const wait=ms=>new Promise(done=>setTimeout(done,ms))
       await wait(520)
       const levelsDB=[]
       async function operate(selector,item,target){
-        events.length=0
+        events.length=clips.length=0
         click(selector)
         let peak=0
         for(let i=0;i<120;i++){
@@ -232,16 +236,42 @@ const code=esbuild.buildSync({
           peak=Math.max(peak,...channels.map(rms))
           if(events.some(e=>e.stop))break
         }
-        await wait(170)
+        // A closed latch sounds at the physical end stop, not at the start of the swing.
+        await wait(135)
+        peak=Math.max(peak,...channels.map(rms))
         const [start,end]=events
         check(events.length===2&&start.item===item&&!start.stop&&end.item===item&&end.stop&&end.v===target,
           selector+' missing or duplicate movement/stop at '+target)
+        if(item.kind==='door'||item.kind==='passage'&&!item.sliding){
+          const kind=item.kind==='door'?'cabinet':'room'
+          const swing=kind+'-swing'
+          const expected=target===0?[swing,kind+'-close']:start.v===0?[kind+'-open']:[swing]
+          check(clips.length===expected.length&&clips.every((key,i)=>key.startsWith(expected[i])),
+            item.label+' unexpected recordings '+clips)
+        }
         const db=Math.round(20*Math.log10(peak))
         check(db>-42,selector+' too quiet at '+db+' dB')
         levelsDB.push(db)
       }
       click('#passages')
       for(const v of [.5,0,.5,1])await operate('[data-toggle="7"]',kitchen,v)
+      // The service door has three positions. Only leaving and reaching
+      // closed should sound the handle or strike plate.
+      const serviceDoor=passages[1]
+      serviceDoor.level=0;serviceDoor.on=false;moveLeaf(serviceDoor,0)
+      clips.length=0
+      for(const v of [.5,1,.5,0]){
+        toggle(serviceDoor)
+        moveLeaf(serviceDoor,v)
+        audio.latch(serviceDoor)
+      }
+      check(clips.join(',')==='room-open-alt,room-swing,room-swing,room-swing,room-close-alt',
+        'False latch at an intermediate stop: '+clips)
+      audio.stopDoors()
+      enter(3)
+      Object.assign(getPose(),{x:4.85,z:1.12,y:1.5,yaw:0,pitch:0})
+      for(const v of [1,0])await operate('[data-toggle="0"]',entry,v)
+      for(const v of [1,0])await operate('[data-entry="0"]',entryDoors[0],v)
       click('#kitchen')
       for(const [selector,id] of [['[data-toggle="3"]',3],['[data-door="0"]',4],['[data-door="13"]',17],['[data-all]',4]]){
         for(const v of [1,0])await operate(selector==='[data-all]'?'[data-all="'+v+'"]':selector,sequenceItems[id],v)

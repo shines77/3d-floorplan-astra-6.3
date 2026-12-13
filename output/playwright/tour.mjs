@@ -55,7 +55,7 @@ const clock=new Transport({state:'running',currentTime:0,createGain:()=>({connec
 clock.play(42)
 const base=performance.now()
 assert(Math.abs(clock.position(base+1000/30)-clock.position(base)-1/30)<.00001)
-assert.equal(duration,157.25)
+assert.equal(duration,161)
 assert.equal(new Set(sequence.filter(s=>!s.wide&&!s.night).map(s=>s.zone)).size,12)
 const [orbit,sun,finish,plan]=sequence.slice(-4)
 assert.equal(fps,60)
@@ -77,13 +77,20 @@ for(const s of shots){
  if(s.continuous){
    const before=sample(s.start-1e-6)
    assert(before.stage.joins)
-   assert.deepEqual(before.pose,start.pose,s.name+' join')
+   if(before.stage.hold)assert.deepEqual(before.pose,start.pose,s.name+' join')
+   else{
+     // A continuous walk needs a shared velocity, not just matching endpoints.
+     const left=sample(s.start-1/fps).pose,right=sample(s.start+1/fps).pose
+     const vx=(start.pose.x-left.x)*fps,vz=(start.pose.z-left.z)*fps
+     assert(Math.hypot(vx,vz)>.4)
+     assert(Math.hypot(vx-(right.x-start.pose.x)*fps,vz-(right.z-start.pose.z)*fps)<.05)
+   }
    assert.equal(before.tvTime,start.tvTime)
    for(let id=0;id<10;id++)assert.equal(before.openings.get(id)||0,start.openings.get(id)||0)
  }
- const stop=s.start+s.seconds-s.hold
- const still=sample(stop)
- assert.equal(s.hold,s.joins?1:.5)
+ const stop=s.start+s.keys.at(-1)[0]
+ const still=sample(stop+1e-7)
+ assert.equal(s.hold,s.zone===3?0:.8)
  for(let frame=1;frame<s.hold*fps;frame++){
    const p=sample(stop+frame/fps)
    for(const k of ['pose','sceneTime','tvTime','openings','levels','lights'])assert.deepEqual(p[k],still[k],s.name+' hold '+k)
@@ -250,30 +257,33 @@ try{
    const name=await p.locator('#film').getAttribute('aria-label')
    assert(name.startsWith((i+1)+'/'+sequence.length+' ')&&name.endsWith(s.name),name)
  }
- // Include the TV slides and titles when checking the complete still frame.
- const changes=await p.evaluate(stages=>{
-   const film=document.getElementById('film'),seek=document.getElementById('seek')
-   const ctx=film.getContext('2d')
-   const capture=time=>{
-     seek.value=time
+ // Observe the two independent layers. The scene is drawn live while titles fade.
+ const transitions=await p.evaluate(stages=>{
+   const ctx=document.getElementById('film').getContext('2d'),seek=document.getElementById('seek')
+   const image=ctx.drawImage,text=ctx.fillText
+   let layers,opacity
+   ctx.drawImage=function(source,...args){
+     layers.push([source.id,this.globalAlpha])
+     image.call(this,source,...args)
+   }
+   ctx.fillText=function(value,...args){
+     if(opacity===undefined)opacity=this.globalAlpha
+     text.call(this,value,...args)
+   }
+   function read(t){
+     layers=[];opacity=undefined
+     seek.value=t
      seek.dispatchEvent(new Event('input'))
-     return ctx.getImageData(0,0,film.width,film.height).data
+     return {layers,opacity}
    }
-   const changed=[]
-   for(const {name,start,seconds,hold,joins} of stages){
-     const end=start+seconds
-     const first=capture(end-hold),last=capture(end-1/60)
-     if(!first.every((v,i)=>v===last[i]))changed.push(name+' hold')
-     if(joins){
-       // Only the title and counter change at the cut.
-       const next=capture(end),row=film.width*4
-       const from=row*Math.floor(film.height*.2),to=row*Math.floor(film.height*.8)
-       if(!last.subarray(from,to).every((v,i)=>v===next[from+i]))changed.push(name+' join')
-     }
-   }
-   return changed
- },shots)
- assert.deepEqual(changes,[])
+   try{
+     return stages.map(t=>[-.4,-.125,0,.16,.4].map(offset=>read(t+offset)))
+   }finally{delete ctx.drawImage;delete ctx.fillText}
+ },shots.filter(s=>s.continuous).map(s=>s.start))
+ for(const frames of transitions){
+   for(const frame of frames)assert.deepEqual(frame.layers,[['view',1]])
+   assert.deepEqual(frames.map(f=>Math.round(f.opacity*100)),[100,50,0,50,100])
+ }
  // Compare individual frames through the exporter path without encoding a video.
  assert(await p.locator('#seek').isVisible())
  function inspectOverlays(fps){

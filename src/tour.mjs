@@ -3,7 +3,7 @@
 // joins directly to the next shot, which inherits this shot's last pose.
 function room(name,zone,travel,path,arrival,heading,options={}){
  const keys=[...path,[travel,...arrival]]
- const joins=heading===null,hold=joins?1:.5
+ const joins=heading===null,hold=options.hold??.8
  if(!joins){
    const [x,z,,tilt,y,fov]=arrival
    keys.push([travel+2,x,z,heading,tilt,y,fov])
@@ -17,10 +17,10 @@ const lampTime=k=>(8+5*k)/6
 const orbitDuration=lampTime(11)+3
 export const sequence=[
  wide('尊崇大三居',8,'intro'),
- room('玄关',3,6.5,[
+ room('玄关',3,6.55,[
    [0,4.76,-1.4,177,6,1.51,58],[1.15,4.78,-1.16,179,7,1.51,59],
-   [2.95,4.81,.55,181,8,1.5,59],[4.85,4.83,2.64,175,8,1.5,59]
- ],[4.85,3.72,162,9,1.49,59],null,{doors:[[0,.12,1.14]]}),
+   [2.95,4.81,.55,181,8,1.5,59],[4.85,4.86,2.64,175,8,1.5,59]
+ ],[5.09,3.72,162,9,1.49,59],null,{hold:0,doors:[[0,.12,1.14]]}),
  room('客厅',0,5,[
    [1.65,6.11,4.42,171,9,1.51,59],[3.3,7.77,4.51,189,10,1.52,58]
  ],[8.91,4.88,211,9,1.55,58],231,{doors:[[0,-2,1]]}),
@@ -92,20 +92,27 @@ for(const [i,stage] of sequence.entries()){
  if(previous?.joins){
    stage.continuous=true
    stage.keys.unshift([0,...previous.keys.at(-1).slice(1)])
+   // Use the same tangent on both sides of a moving join. A held shot
+   // keeps the usual zero endpoint velocity.
+   if(!previous.hold){
+     const left=previous.keys.at(-2),right=stage.keys[1]
+     stage.beforeKey=[left[0]-previous.seconds,...left.slice(1)]
+     previous.afterKey=[previous.seconds+right[0],...right.slice(1)]
+   }
  }
  stage.start=duration
- duration+=stage.seconds
+ duration=Math.round((duration+stage.seconds)*1000)/1000
 }
 const clamp=t=>Math.max(0,Math.min(1,t))
 const smooth=t=>t*t*(3-2*t)
 
 // Shape-preserving Hermite splines avoid overshooting jambs at tight corners.
-function camera(keys,t){
+function camera({keys,beforeKey,afterKey},t){
  let i=Math.max(0,keys.findLastIndex(row=>row[0]<=t))
  i=Math.min(i,keys.length-2)
  const a=keys[i],b=keys[i+1],dt=b[0]-a[0],u=clamp((t-a[0])/dt)
  function slope(index,column){
-   const p=keys[index-1],q=keys[index],r=keys[index+1]
+   const p=keys[index-1]??beforeKey,q=keys[index],r=keys[index+1]??afterKey
    if(!p||!r)return 0
    const left=(q[column]-p[column])/(q[0]-p[0]),right=(r[column]-q[column])/(r[0]-q[0])
    return left*right>0?2*left*right/(left+right):0
@@ -121,8 +128,7 @@ export function sample(time,aspect=16/9){
  const index=Math.max(0,sequence.findLastIndex(s=>time>=s.start))
  const stage=sequence[index],{zone,wide,night,seconds,keys,actions,doors}=stage
  const t=time-stage.start,u=clamp(t/seconds)
- const held=!wide&&t>=seconds-stage.hold
- const sceneTime=held?seconds-stage.hold:t
+ const sceneTime=wide?t:Math.min(t,keys.at(-1)[0])
  const levels=new Map(),lights=[],openings=new Map([[7,zone===1?0:1]])
  let pose,detail=''
  if(wide){
@@ -139,7 +145,7 @@ export function sample(time,aspect=16/9){
      detail=lights.length===0?'全屋熄灯':lights.length===12?'全屋亮灯':''
    }
  }else{
-   pose=camera(keys,sceneTime)
+   pose=camera(stage,sceneTime)
    if(night){
      if(t>=1.54)lights.push(zone)
      detail=lights.length?'灯光开启':'灯光关闭'
@@ -152,7 +158,7 @@ export function sample(time,aspect=16/9){
  }
  // Show the first TV image on approach, then start its clock in the living room.
  const tvTime=zone===0?sceneTime:stage.joins&&sequence[index+1].zone===0?0:null
- return {stage,index,time,t,sceneTime,held,tvTime,zone,night:!!night,pose,lights,levels,openings,detail}
+ return {stage,index,time,t,sceneTime,tvTime,zone,night:!!night,pose,lights,levels,openings,detail}
 }
 
 export function cues(){

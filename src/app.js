@@ -2019,11 +2019,7 @@ function present(time,seeking=false){
  if(mode!==nextMode){mode=nextMode;displayMode()}
  if(mode==='walk')room=s.zone
  normalFov=s.pose.fov
- // At the exact join, reuse the held image with the incoming room's title.
- const joined=s.stage.continuous&&s.t===0&&tour.still===s.index-1
- const reuse=!dirty&&(joined||s.held&&tour.still===s.index)
- tour.still=s.held?s.index:null
- if(!reuse)setPose(s.pose,true)
+ setPose(s.pose,true)
  let changed=false
  rooms.forEach((r,i)=>{
    const lit=s.lights.includes(i)
@@ -2057,9 +2053,8 @@ function present(time,seeking=false){
  })
  if(time>=duration){tour.paused=true;tour.transport.stop();demoControls()}
  if(changed||seeking||tour.paused)sound?.mix(mute||tour.paused)
- if(!reuse)drawScene((s.stage.start+s.sceneTime)*1000)
- tour.draw(view,s,labels,innerWidth<innerHeight?innerHeight/innerWidth:0,$('blueprint'),reuse)
- if(reuse)display.rendered()
+ drawScene((s.stage.start+s.sceneTime)*1000)
+ tour.draw(view,s,labels,innerWidth<innerHeight?innerHeight/innerWidth:0,$('blueprint'))
  $('seek').value=time
  const stamp=clockText(time)+' / '+clockText(duration)
  if($('tourClock').textContent!==stamp)$('tourClock').textContent=stamp

@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 import {sequence} from '../../src/tour.mjs'
 
-const out='docs/screenshots'
+const out='screenshots'
 mkdirSync(out,{recursive:true})
 const b=await chromium.launch({channel:'msedge',args:['--enable-gpu','--use-angle=d3d11','--ignore-gpu-blocklist']})
 try{

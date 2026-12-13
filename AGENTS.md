@@ -18,7 +18,7 @@
 - [navigation.mjs](src/navigation.mjs) 与 [picking.mjs](src/picking.mjs) 处理碰撞及拾取遮挡。[audio.mjs](src/audio.mjs) 与 [acoustics.mjs](src/acoustics.mjs) 处理 Web Audio 音效和空间传播。
 - [tour.mjs](src/tour.mjs) 定义网页和视频共用的 25 阶段时间轴。[film.mjs](src/film.mjs) 合成画面与字幕，[music.mjs](src/music.mjs) 管理播放时钟，[score.mjs](src/score.mjs) 提供共用配乐。
 - [tools/](tools/) 包含逐帧导出、配乐混音和视频编码脚本。[export-paths.mjs](tools/export-paths.mjs) 定义版本和输出路径。`.cache/` 存放临时文件，`output/` 存放本地成片与 [Playwright 脚本及测试截图](output/playwright/)。
-- [showcase.mjs](output/playwright/showcase.mjs) 从离线网页采集全屋、厨房和夜景三张 856×480 [介绍图](docs/screenshots/)，供两份 README 共用。
+- [showcase.mjs](output/playwright/showcase.mjs) 从离线网页采集全屋、厨房和夜景三张 856×480 [介绍图](screenshots/)，供两份 README 共用。
 
 ## 项目命令
 

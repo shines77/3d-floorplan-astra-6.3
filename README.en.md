@@ -6,7 +6,7 @@ Explore a 154.8 m² apartment built from a [three-bedroom, two-bathroom floor pl
 
 **[Get the offline page](dist/index.html)** · [Original prompt](#original-prompt) · [Build and test](#build-and-test) · [License](LICENSE)
 
-![Daytime cutaway with independent switches for all 12 lighting zones](docs/screenshots/astra-overview.jpg)
+![Daytime cutaway with independent switches for all 12 lighting zones](screenshots/astra-overview.jpg)
 
 ## Open the apartment
 
@@ -28,7 +28,7 @@ The loading screen tracks scene preparation while the music is synthesized local
 
 Choose 厨房设备 (kitchen), start the tap and turn your head. Try backing into the dining room. Direction, distance, walls, door positions and room reverberation all affect what you hear. Headphones make the differences easier to pick out.
 
-![Running tap and two lit burners beside the appliance and cabinet controls](docs/screenshots/astra-kitchen.jpg)
+![Running tap and two lit burners beside the appliance and cabinet controls](screenshots/astra-kitchen.jpg)
 
 Select the sink, cooktop or refrigerator for a closer view. Both burners, the refrigerator door and 17 kitchen cabinet doors operate independently. The shoe and storage cabinets in the entryway are under 房门 (doors).
 
@@ -36,7 +36,7 @@ Select the sink, cooktop or refrigerator for a closer view. Both burners, the re
 
 The **2 minute 27 second** tour has 25 stages. It starts above the apartment, visits each room and demonstrates the kitchen controls. At night the rooms light up in sequence. The closing shot returns to a daylight view from above and fades into the original plan.
 
-![Stage 19 of the tour with the living room illuminated at night, TV on and player controls visible](docs/screenshots/astra-night.jpg)
+![Stage 19 of the tour with the living room illuminated at night, TV on and player controls visible](screenshots/astra-night.jpg)
 
 - Click the picture or press Space to pause and resume. Drag the timeline to seek. The music follows the playhead.
 - Mute or adjust music and effects separately. The living room TV crossfades to a new image every 2 seconds during both day and night tour shots, and every 2.5 seconds in walk mode.
@@ -58,7 +58,7 @@ The [build script](build.cjs) uses esbuild to bundle Three.js, scene code, the i
 | `npm test` | Check lighting, appliances, navigation, doors and the mobile layout |
 | `npm run test:tour` | Check the timeline, playback, audio sync, frame pacing and export overlays |
 | `npm run test:spatial` | Check collisions, room access, reflections, burner ignition and spatial audio |
-| `npm run screenshots` | Use Edge and FFmpeg to regenerate the three [856×480 UI screenshots](docs/screenshots/) |
+| `npm run screenshots` | Use Edge and FFmpeg to regenerate the three [856×480 UI screenshots](screenshots/) |
 | `npm run video` | Export and validate the MP4 with Edge WebCodecs, FFmpeg and ffprobe |
 
 Video export requires H.264 encoding in Edge and both FFmpeg and ffprobe on your PATH. The exporter samples the timeline frame by frame to produce a **1920×1080, 30 FPS** MP4 with stereo audio. The top-right badge shows the encoded frame rate. Tests can also display a frame number. Back up any existing file at the default destination before exporting to `output/尊崇大三居-自动演示-v3-1080p30.mp4`.

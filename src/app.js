@@ -1,4 +1,5 @@
 import {ApartmentAudio} from './audio.mjs'
+import {Occluders} from './picking.mjs'
 import {WalkSpace} from './navigation.mjs'
 import * as T from "three"
 import {Reflector} from 'three/addons/objects/Reflector.js'
@@ -236,6 +237,7 @@ function leg(p,x,y,z,X,Y,Z,r,m){
  o.quaternion.setFromUnitVectors(new V(0,1,0),a.normalize());return o
 }
 function feet(p,w,d,h,m=espresso,r=.026,s=.04){for(let i of [-1,1])for(let j of [-1,1])leg(p,i*(w+s),0,j*(d+s),i*w,h,j*d,r,m)}
+const blockers=new Occluders()
 function merge(root){
  root.updateWorldMatrix(true,true)
  let inv=root.matrixWorld.clone().invert(),groups=new Map()
@@ -251,7 +253,11 @@ function merge(root){
  groups.get(o.material).push(g)
  }})
  root.clear()
- groups.forEach((arr,m)=>{let g=mergeGeometries(arr);mesh(g,m,0,0,0,root);arr.forEach(a=>a.dispose())})
+ groups.forEach((arr,m)=>{
+ const batch=mesh(mergeGeometries(arr),m,0,0,0,root)
+ if(root===base||root===high||root===kTop||root===inside)blockers.add(batch,arr)
+ arr.forEach(a=>a.dispose())
+ })
 }
 function action(label,o,kind,anim){
  let item={label,o,kind,anim,on:false,v:0};moving.push(item);targets.push(o);o.userData.action=item;return item
@@ -282,6 +288,7 @@ function bindLeaf(item,object,w,d){
  ;(item.leaves??=[]).push({solid,sync})
 }
 function animateTo(it,v){
+ it.boundsDirty=true
  it.anim(v*v*(3-2*v))
  it.leaves?.forEach(l=>l.sync())
 }
@@ -1208,7 +1215,7 @@ function displayMode(){
  const walk=mode==='walk'
  $('tip').hidden=true
  high.visible=inside.visible=skyline.visible=walk;cut.visible=!walk
- for(let it of passages)it.o.scale.y=walk?1:it.sliding?.424:.324
+ for(let it of passages){it.o.scale.y=walk?1:it.sliding?.424:.324;it.boundsDirty=true}
  configureLight()
  kTop.visible=walk||kitchen&&mode!=='plan'
  for(let c of cabinets)if(c.upper)c.o.visible=kTop.visible
@@ -1371,7 +1378,15 @@ view.onwheel=e=>{e.preventDefault();zoom(Math.exp(clamp(e.deltaY,-160,160)*.0012
 view.oncontextmenu=e=>e.preventDefault()
 function hit(x,y){
  ray.setFromCamera(new T.Vector2(x/W*2-1,1-y/Ht*2),camera)
- const hits=ray.intersectObjects(targets.filter(q=>q.visible),true)
+ const hits=ray.intersectObjects(targets.filter(q=>{
+ if(!q.visible)return false
+ const it=q.userData.action
+ if(!it.bounds||it.boundsDirty){
+ ;(it.bounds??=new T.Box3()).setFromObject(q)
+ it.boundsDirty=false
+ }
+ return ray.ray.intersectsBox(it.bounds)
+ }),true)
  if(!hits.length)return
  let o=hits[0].object;while(o&&!o.userData.action)o=o.parent
  if(!o)return
@@ -1380,7 +1395,7 @@ function hit(x,y){
  const dist=hits[0].distance
  if(dist>(o.userData.action.kind==='passage'?5.2:3.55))return
  ray.far=dist-.018
- const occluded=ray.intersectObjects([base,high,kTop,inside],true).some(v=>!v.object.material.transparent)
+ const occluded=blockers.blocks(ray)
  ray.far=Infinity
  if(occluded)return
  }
@@ -1398,7 +1413,7 @@ function hover(e){
  let it=hit(e.clientX,e.clientY),i=mode==='walk'?-1:locate(e.clientX,e.clientY)
  let title=it?it.label+' · '+(it.on?'关闭':'开启'):i>=0?'进入'+rooms[i].name:''
  let tip=$('tip');tip.hidden=!title;view.style.cursor=title?'pointer':'grab'
- tip.style.left=clamp(e.clientX,68,W-68)+'px';tip.style.top=e.clientY-44+'px';tip.textContent=title
+ tip.style.left=clamp(e.clientX,68,W-68)+'px';tip.style.top=e.clientY-44+'px';if(tip.textContent!==title)tip.textContent=title
 }
 function distance(){let [a,b]=[...pointers.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
 view.onpointerdown=e=>{
@@ -1408,9 +1423,17 @@ view.onpointerdown=e=>{
  if(pointers.size>1){pinch=distance();drag.dist=20}
  $('tip').hidden=true
 }
+let pendingHover=null
+function trackHover(e){
+ if(!pendingHover)requestAnimationFrame(()=>{
+ const pointer=pendingHover;pendingHover=null
+ if(!drag&&!locked()&&view.matches(':hover'))hover(pointer)
+ })
+ pendingHover=e
+}
 view.onpointermove=e=>{
  if(locked())return
- if(!drag||!pointers.has(e.pointerId)){hover(e);return}
+ if(!drag||!pointers.has(e.pointerId)){trackHover(e);return}
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
  if(pointers.size>1){let d=distance();if(d>4&&pinch>4)zoom(pinch/d);pinch=d;return}
  let dx=e.clientX-drag.x,dy=e.clientY-drag.y
@@ -1577,7 +1600,8 @@ function frame(t){
  if(locked()){
  const item=hit(W/2,Ht/2)
  $('aim').classList.toggle('hot',!!item)
- $('aimText').textContent=item?(item.on?'关闭':'开启')+item.label:''
+ const title=item?(item.on?'关闭':'开启')+item.label:''
+ if($('aimText').textContent!==title)$('aimText').textContent=title
  }
 }
 window.onresize=()=>{if(compact.matches&&!collapsed)collapse(true);layout()}

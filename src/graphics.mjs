@@ -8,11 +8,18 @@ const tiers=[
 const storageKey='apartment.display.v1'
 // Use a stable presentation grid. After a stall start a new grid instead of
 // squeezing a catch-up frame into the very next screen refresh.
-export function frameTime(t,next,limit){
+export function frameTime(t,next,limit,refresh=0){
  if(!limit||!next)return t
  const step=1000/limit
  if(t<next-Math.min(4,step*.4))return null
- return t-next>=step*.48?t:next
+ const error=t-next
+ if(error>=step*.48)return t
+ // Lock gently to near-integer refresh ratios (e.g. 59.94 Hz / 30 FPS).
+ // Keep a fractional deadline for displays such as 144 Hz.
+ const ticks=refresh>0?Math.round(step/refresh):0
+ if(ticks>0&&ticks<=8&&Math.abs(step-ticks*refresh)<.5&&Math.abs(error)<2)
+   return next+Math.max(-.1,Math.min(.1,error*.08))
+ return next
 }
 
 export function graphics(renderer,post,apply){
@@ -24,7 +31,7 @@ export function graphics(renderer,post,apply){
  const panel=$('displaySettings'),fps=$('fps'),rate=$('rate'),aa=$('aa'),filter=$('filter')
  const presets=[...panel.querySelectorAll('[data-tier]')]
  const settings={tier:2,limit:60,visible:true,aa:'auto',filter:'auto'}
- let next=0,stamp=0,first=0,last=0,intervals=0,reportAt=0,wasPaused=false
+ let next=0,previous=0,stamp=0,first=0,last=0,intervals=0,reportAt=0,wasPaused=false
  for(const n of [2,4,8])if(available.includes(n))aa.add(new Option('MSAA '+n+'×',n))
  if(!post){
    aa.replaceChildren(new Option(gl.getContextAttributes().antialias?'浏览器抗锯齿':'设备不支持','auto'))
@@ -78,7 +85,8 @@ export function graphics(renderer,post,apply){
  return {
    mount(parent){panel.close();parent.append(fps,panel)},
    tick(t){
-     const stamp=frameTime(t,next,settings.limit)
+     const stamp=frameTime(t,next,settings.limit,t-previous)
+     previous=t
      if(stamp!==null&&settings.limit)next=stamp+1000/settings.limit
      return stamp
    },

@@ -1,5 +1,6 @@
 import {sample,sequence,duration} from './tour.mjs'
 import {prepareMusic,Transport} from './music.mjs'
+import {PointerMotion} from './motion.mjs'
 import {graphics} from './graphics.mjs'
 import {panorama} from './gallery.mjs'
 import {projector} from './film.mjs'
@@ -1418,7 +1419,12 @@ function displayMode(){
  $('hints').innerHTML=(compact.matches?(walk?[['mouse','拖动环视'],['move','轻点前进']]:[['mouse',mode==='plan'?'拖动平移':'拖动旋转'],['zoom','双指缩放']]):walk?[['mouse','拖动环视'],['move','WASD 移动'],['zoom','滚轮变焦']]:[['mouse',mode==='plan'?'拖动平移':'拖动旋转'],['zoom','滚轮缩放'],['move',mode==='plan'?'点击进入房间':'右键平移']]).map(([id,t])=>'<span>'+icon(id)+t+'</span>').join('')
  renderer.shadowMap.needsUpdate=true;dirty=true
 }
+const motion=new PointerMotion()
+function steer(event,key,value){
+ motion.move(key,event.timeStamp,value,goal,pose)
+}
 function setPose(v,instant=false){
+ motion.reset()
  if(instant||pose.x===undefined){pose={...v};smooth=false}else smooth=true
  goal={...v};dirty=true
 }
@@ -1514,6 +1520,7 @@ $('content').onclick=e=>{
  let i=+d.door,side=i<4||i>=10&&i<13?1:i===8||i===9?3:2
  enter(2,side)
  let center=i<4?9.19+i*.525:i<8?.98+(i-4)*.473:i<10?10.69-(i-8)*.55:[9.17,11.02,11.36,.694,1.078,2.36,2.78][i-10]
+ motion.reset()
  if(side===1)goal.yaw=Math.atan2(center-goal.x,goal.z-.73)
  else if(side===2)goal.yaw=Math.atan2(10.95-goal.x,goal.z-center)
  else goal.yaw=Math.atan2(center-goal.x,goal.z-2.59)
@@ -1570,8 +1577,8 @@ document.addEventListener('pointerlockerror',()=>toast('未能锁定鼠标，可
 document.addEventListener('mousemove',e=>{
  if(!locked()||mode!=='walk')return
  const scale=.00248*walkFov(goal.fov)/53
- goal.yaw+=e.movementX*scale
- goal.pitch=clamp(goal.pitch+e.movementY*scale,-1.45,1.45)
+ steer(e,'yaw',goal.yaw+e.movementX*scale)
+ steer(e,'pitch',clamp(goal.pitch+e.movementY*scale,-1.45,1.45))
  smooth=dirty=true
 })
 function useCenter(){
@@ -1649,15 +1656,23 @@ view.onpointermove=e=>{
  if(!drag||!pointers.has(e.pointerId)){trackHover(e);return}
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
  if(pointers.size>1){let d=distance();if(d>4&&pinch>4)zoom(pinch/d);pinch=d;return}
+ const samples=e.getCoalescedEvents?.()
+ if(samples?.length)for(const sample of samples)dragTo(sample)
+ else dragTo(e)
+}
+function dragTo(e){
  let dx=e.clientX-drag.x,dy=e.clientY-drag.y
  drag.dist+=Math.hypot(dx,dy);drag.x=e.clientX;drag.y=e.clientY
  if(mode==='walk'){
- goal.yaw+=dx*(e.pointerType==='mouse'?.0036:-.0036);goal.pitch=clamp(goal.pitch+dy*.0043,-1.34,1.45)
+ steer(e,'yaw',goal.yaw+dx*(e.pointerType==='mouse'?.0036:-.0036))
+ steer(e,'pitch',clamp(goal.pitch+dy*.0043,-1.34,1.45))
  }else if(drag.pan||mode==='plan'){
  let f=goal.r*2*Math.tan(goal.fov*pi/360)/Ht
- goal.x-=f*(dx*cos(goal.yaw)-dy*sin(goal.yaw));goal.z-=f*(dy*cos(goal.yaw)+dx*sin(goal.yaw))
+ steer(e,'x',goal.x-f*(dx*cos(goal.yaw)-dy*sin(goal.yaw)))
+ steer(e,'z',goal.z-f*(dy*cos(goal.yaw)+dx*sin(goal.yaw)))
  }else{
- goal.yaw-=dx*.006;goal.pitch=clamp(goal.pitch+dy*.005,.265,1.569)
+ steer(e,'yaw',goal.yaw-dx*.006)
+ steer(e,'pitch',clamp(goal.pitch+dy*.005,.265,1.569))
  }
  smooth=dirty=true
 }
@@ -2033,7 +2048,10 @@ function frame(t){
  }
  if(smooth){
  smooth=false;dirty=true
- for(let key in goal){let diff=goal[key]-pose[key];if(Math.abs(diff)<.0003)pose[key]=goal[key];else{pose[key]+=diff*(1-Math.exp(-dt*17));smooth=true}}
+ for(const key in goal){
+   if(Math.abs(goal[key]-pose[key])<.0003)pose[key]=goal[key]
+   else{pose[key]=motion.sample(key,t,goal[key],pose[key],dt);smooth=true}
+ }
  }
  for(let it of moving){
  const target=destination(it)

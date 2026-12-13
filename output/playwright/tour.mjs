@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import {sequence,duration,sample,lightOrder,fps} from '../../src/tour.mjs'
+import {PointerMotion} from '../../src/motion.mjs'
 import {frameTime} from '../../src/graphics.mjs'
 import {Transport} from '../../src/music.mjs'
 import {pathToFileURL} from 'node:url'
@@ -8,15 +9,42 @@ import {resolve} from 'node:path'
 
 // Verify fractional deadlines across common panel refresh rates and a missed frame.
 for(const hz of [60,75,90,120,144,165,240])for(const limit of [30,60,120]){
- let next=0,frames=0
+ let next=0,frames=0,last=0
  for(let i=0;i<hz*5;i++){
-   const stamp=frameTime(Math.round(i*10000/hz)/10,next,limit)
+   const t=Math.round(i*10000/hz)/10
+   const stamp=frameTime(t,next,limit,t-last)
+   last=t
    if(stamp===null)continue
    next=stamp+1000/limit
    frames++
  }
  assert.equal(frames,Math.min(hz,limit)*5,`${hz} Hz at ${limit} FPS`)
 }
+for(const hz of [59.94,60.06,119.88,120.12]){
+ let next=0,last=0
+ const ticks=Math.round(hz/30)
+ for(let i=0;i<hz*90;i++){
+   const t=Math.round(i*10000/hz)/10
+   const stamp=frameTime(t,next,30,t-last)
+   assert.equal(stamp!==null,i%ticks===0)
+   if(stamp!==null)next=stamp+1000/30
+   last=t
+ }
+}
+// Move 1.6 rad/s, with a variable number of input events per frame.
+const motion=new PointerMotion(),goal={yaw:0},pose={yaw:0}
+let input=0,event=0
+for(let frame=0;frame<120;frame++){
+ const t=frame*1000/30
+ while(input<=t){
+   motion.move('yaw',input,.0016*input,goal,pose)
+   input+=[7,11,8,13][event++%4]
+ }
+ const yaw=motion.sample('yaw',t,goal.yaw,pose.yaw,1/30)
+ if(frame>15)assert(Math.abs(yaw-pose.yaw-1.6/30)<.0001)
+ pose.yaw=yaw
+}
+assert(Math.abs(motion.sample('yaw',5000,goal.yaw,pose.yaw,1/30)-goal.yaw)<1e-6)
 assert.equal(frameTime(1050,1000+1000/30,30),1050)
 assert.equal(frameTime(1067,1050+1000/30,30),null)
 assert.equal(frameTime(1067,1080,0),1067)

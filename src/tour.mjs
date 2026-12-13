@@ -1,33 +1,83 @@
-// Fixed tripods. Heading increases clockwise from north. Only two shots use a short dolly.
-const pan=(name,zone,seconds,x,z,from,to,tilt,y,fov,options={})=>
- ({name,zone,seconds,x,z,from,to,tilt,y,fov,...options})
+// Local seconds, x, z, compass heading, downward tilt, eye height, vertical FOV.
+// The arrival and departure share one tripod position. Only the heading changes.
+const panSeconds=2.2
+function room(name,zone,seconds,path,arrival,heading,options={}){
+ const [x,z,,tilt,y,fov]=arrival
+ const keys=[...path,[seconds-panSeconds,...arrival],[seconds,x,z,heading,tilt,y,fov]]
+ return {name,zone,seconds,keys,...options}
+}
 const wide=(name,seconds,kind,night=false)=>({name,seconds,wide:kind,night})
 export const lightOrder=[0,1,4,5,6,2,3,7,8,9,10,11]
-// Cue times in seconds, independent of display refresh and video sampling.
 const lampTime=k=>(8+5*k)/6
 const orbitDuration=lampTime(11)+3
 export const sequence=[
  wide('尊崇大三居',8,'intro'),
- pan('玄关',3,6,4.83,4.33,-15,15,8,1.46,58),
- pan('客厅',0,7,9.18,4.64,211,248,10,1.5,58,{drift:[-.23,.16]}),
- pan('餐厅',1,5.5,7.96,4.76,-24,5,9,1.48,57),
- pan('厨房',2,6.5,9.16,2.28,32,66,12,1.52,60),
- pan('厨房 · 水龙头',2,4.5,10.03,1.88,14,-1,20,1.58,50,{actions:[[0,.84,3.62]]}),
- pan('厨房 · 双燃气灶',2,5.5,9.79,1.73,99,81,23,1.64,47,{actions:[[1,.86,3.87],[2,1.55,4.66]]}),
- pan('厨房 · 冰箱',2,5,9.89,1,201,186,11,1.31,60,{actions:[[3,.83,3.7]]}),
- pan('厨房 · 地柜',2,5,9.69,2.32,4,-10,20,1,50,{actions:[[4,.75,3.88],[5,1.16,3.49]]}),
- pan('厨房 · 吊柜',2,4.5,9.46,1.68,64,79,-12,1.54,51,{actions:[[17,.82,3.31]]}),
- pan('生活阳台',11,7,8.93,-.52,63,102,13,1.46,60),
- pan('次卧 · 书房',6,6.5,2.84,2.93,-29,-64,12,1.46,59),
- pan('公卫',9,5.5,1.93,4.3,-89,-57,17,1.4,61,{open:6}),
- pan('次卧',5,6.5,2.88,6.69,219,250,11,1.48,59),
- pan('主卧',4,6.5,11.25,5.72,146,113,10,1.49,59,{drift:[.06,.2]}),
- pan('衣帽间',7,4.5,11.47,4.06,81,111,9,1.42,60,{open:4}),
- pan('主卫',8,6,13.04,2.87,-17,18,12,1.45,61),
- pan('景观阳台',10,7,8.07,10.45,252,285,10,1.36,57),
- pan('客厅',0,4.5,9.16,4.54,243,220,9,1.51,58,{night:true}),
- pan('餐厅',1,4.5,7.63,4.69,-16,8,9,1.49,57,{night:true}),
- pan('主卧',4,4.5,11.16,8.78,38,60,10,1.46,59,{night:true}),
+ room('玄关',3,6,[
+   [0,4.76,-1.4,177,6,1.51,58],[.9,4.78,-1.18,179,7,1.51,59],
+   [2.34,4.81,1.48,182,8,1.5,59]
+ ],[4.85,3.72,174,9,1.49,59],151,{doors:[[0,.12,1.02]]}),
+ room('客厅',0,7,[
+   [0,4.85,3.72,151,9,1.49,59],[1.65,6.11,4.42,161,9,1.51,59],
+   [3.22,7.77,4.51,187,10,1.52,58]
+ ],[8.91,4.88,211,9,1.55,58],235,{continuous:true,doors:[[0,-2,1]]}),
+ room('餐厅',1,5.5,[
+   [0,6.23,4.66,27,8,1.51,57],[1.68,7.51,4.4,1,9,1.49,58],
+   [2.65,8.26,3.93,-21,10,1.5,59]
+ ],[8.41,3.48,-18,9,1.51,59],4),
+ room('厨房',2,6.5,[
+   [0,8.41,3.48,4,9,1.51,59],[1.25,8.49,2.34,27,8,1.53,60],
+   [2.89,8.95,1.76,74,11,1.5,61]
+ ],[9.43,2.17,58,12,1.5,60],34,{continuous:true,doors:[[7,.36,1.12]]}),
+ room('厨房 · 水龙头',2,4.5,[
+   [0,9.74,1.96,20,18,1.58,52]
+ ],[10.12,1.85,6,21,1.54,50],-5,{actions:[[0,.84,3.62]]}),
+ room('厨房 · 双燃气灶',2,5.5,[
+   [0,9.64,1.32,106,20,1.61,48]
+ ],[9.82,1.85,86,23,1.64,47],74,{actions:[[1,.86,3.87],[2,1.55,4.66]]}),
+ room('厨房 · 冰箱',2,5,[
+   [0,10.12,1.01,203,11,1.31,60]
+ ],[9.69,.99,189,10,1.27,61],178,{actions:[[3,.83,3.7]]}),
+ room('厨房 · 地柜',2,5,[
+   [0,9.48,2.27,7,21,1.04,51]
+ ],[9.78,2.24,-5,17,.96,50],-15,{actions:[[4,.75,3.88],[5,1.16,3.49]]}),
+ room('厨房 · 吊柜',2,4.5,[
+   [0,9.34,1.68,65,-12,1.55,51]
+ ],[9.65,1.61,72,-13,1.6,50],82,{actions:[[17,.82,3.31]]}),
+ room('生活阳台',11,7,[
+   [0,9.13,1.59,-68,8,1.49,59],[1.02,8.51,1.56,-40,8,1.48,59],
+   [1.77,8.48,1.02,-17,7,1.48,59],[2.52,8.18,.54,0,7,1.49,59],
+   [3.62,8.16,-.48,34,10,1.48,60]
+ ],[8.88,-.52,71,13,1.45,60],98,{doors:[[1,.85,1.55]]}),
+ room('次卧 · 书房',6,6.5,[
+   [0,2.87,4.49,0,7,1.5,58],[1.35,2.86,4.02,-4,7,1.5,59],
+   [2.95,2.8,2.8,-35,11,1.48,60]
+ ],[2.63,2.39,-58,13,1.45,60],-82,{doors:[[2,.32,.98]]}),
+ room('公卫',9,5.5,[
+   [0,3.53,4.29,-88,8,1.49,59],[1.35,2.82,4.29,-90,10,1.48,60],
+   [2.37,2.12,4.29,-95,17,1.44,61]
+ ],[2.02,4.4,-86,18,1.42,61],-56,{doors:[[6,.29,.96]]}),
+ room('次卧',5,6.5,[
+   [0,2.89,3.68,180,7,1.53,58],[1.26,2.87,4.21,182,7,1.5,59],
+   [2.89,2.87,5.75,195,10,1.48,60]
+ ],[2.85,6.69,223,11,1.48,59],249,{doors:[[3,.23,1.03]]}),
+ room('主卧',4,6.5,[
+   [0,9.47,4.17,90,6,1.52,58],[1.17,9.98,4.16,94,7,1.52,59],
+   [2.36,11.04,4.16,135,7,1.51,60],[3.25,11.15,5.06,157,10,1.49,60]
+ ],[11.39,5.99,144,11,1.47,59],119,{doors:[[4,.19,.99]]}),
+ room('衣帽间',7,4.5,[
+   [0,10.86,4.18,83,9,1.5,59],[1.29,11.15,4.06,103,8,1.49,60]
+ ],[11.42,4.015,101,8,1.48,60],82,{doors:[[4,-2,1]]}),
+ room('主卫',8,6,[
+   [0,11.42,4.015,82,8,1.48,60],[1.28,12.56,3.97,45,7,1.46,60],
+   [2.37,13.08,3.82,3,8,1.46,60],[3.02,13.06,3.18,-6,10,1.45,61]
+ ],[13.02,2.63,13,12,1.45,60],41,{continuous:true,doors:[[4,-2,1],[5,.71,1.03]]}),
+ room('景观阳台',10,7,[
+   [0,8.45,6.42,183,7,1.54,57],[1.59,8.41,7.84,186,8,1.54,58],
+   [3.15,8.25,9.49,211,8,1.49,59],[4,8.15,10.09,238,10,1.45,59]
+ ],[7.87,10.43,261,11,1.42,59],288,{doors:[[9,.69,1.21]]}),
+ room('客厅',0,4.5,[[0,9.19,4.63,241,9,1.54,59]],[8.64,4.48,224,9,1.49,59],209,{night:true}),
+ room('餐厅',1,4.5,[[0,8.18,4.63,-23,8,1.53,58]],[7.14,4.72,1,8,1.5,58],17,{night:true}),
+ room('主卧',4,4.5,[[0,11.06,8.85,42,10,1.46,60]],[11.56,8.79,54,10,1.43,58],66,{night:true}),
  wide('全屋 · 逐区亮灯',orbitDuration,'lights',true),
  wide('日景 · 自然采光',5,'dawn'),
  wide('尊崇大三居',1.5,'end'),
@@ -41,16 +91,27 @@ for(const stage of sequence){
 const clamp=t=>Math.max(0,Math.min(1,t))
 const smooth=t=>t*t*(3-2*t)
 
-function camera(s,u){
- const {x,z,from,to,y,fov,tilt,drift=[0,0]}=s
- // A largely linear pan avoids racing through the centre of each shot.
- const t=.82*u+.18*smooth(u)
- return {x:x+drift[0]*t,y,z:z+drift[1]*t,yaw:(from+(to-from)*t)*Math.PI/180,pitch:tilt*Math.PI/180,r:0,fov}
+// Shape-preserving Hermite splines avoid overshooting jambs at tight corners.
+function camera(keys,t){
+ let i=Math.max(0,keys.findLastIndex(row=>row[0]<=t))
+ i=Math.min(i,keys.length-2)
+ const a=keys[i],b=keys[i+1],dt=b[0]-a[0],u=clamp((t-a[0])/dt)
+ function slope(index,column){
+   const p=keys[index-1],q=keys[index],r=keys[index+1]
+   if(!p||!r)return 0
+   const left=(q[column]-p[column])/(q[0]-p[0]),right=(r[column]-q[column])/(r[0]-q[0])
+   return left*right>0?2*left*right/(left+right):0
+ }
+ const [x,z,heading,tilt,y,fov]=a.slice(1).map((v,k)=>{
+   const j=k+1
+   return v+(b[j]-v)*smooth(u)+dt*u*(1-u)*((1-u)*slope(i,j)-u*slope(i+1,j))
+ })
+ return {x,y,z,yaw:heading*Math.PI/180,pitch:tilt*Math.PI/180,r:0,fov}
 }
 
 export function sample(time,aspect=16/9){
  const index=Math.max(0,sequence.findLastIndex(s=>time>=s.start))
- const stage=sequence[index],{zone,wide,night,seconds,actions,open}=stage
+ const stage=sequence[index],{zone,wide,night,seconds,keys,actions,doors}=stage
  const t=time-stage.start,u=clamp(t/seconds)
  const levels=new Map(),lights=[],openings=new Map([[7,zone===1?0:1]])
  let pose,detail=''
@@ -68,7 +129,7 @@ export function sample(time,aspect=16/9){
      detail=lights.length===0?'全屋熄灯':lights.length===12?'全屋亮灯':''
    }
  }else{
-   pose=camera(stage,u)
+   pose=camera(keys,t)
    if(night){
      if(t>=1.54)lights.push(zone)
      detail=lights.length?'灯光开启':'灯光关闭'
@@ -77,7 +138,7 @@ export function sample(time,aspect=16/9){
      const speed=id<3?.22:.73
      levels.set(id,{on:t>=on&&t<off,v:Math.min(clamp((t-on)/speed),clamp(1-(t-off)/speed))})
    }
-   if(open!=null)openings.set(open,1)
+   for(const [id,on,length] of doors||[])openings.set(id,clamp((t-on)/length))
  }
  return {stage,index,time,t,zone,night:!!night,pose,lights,levels,openings,detail}
 }
@@ -88,6 +149,7 @@ export function cues(){
    for(const [id,on,off] of s.actions||[]){
      events.push({time:s.start+on,id,on:true},{time:s.start+off,id,on:false})
    }
+   for(const [door,on] of s.doors||[])if(on>=0)events.push({time:s.start+on,door,id:-2,on:true})
    if(s.night&&!s.wide)events.push({time:s.start+1.54,id:-1,on:true})
    if(s.wide==='lights')lightOrder.forEach((_,k)=>events.push({time:s.start+lampTime(k),id:-1,on:true}))
  }

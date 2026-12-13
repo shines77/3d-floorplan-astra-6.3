@@ -70,12 +70,33 @@ for(let k=1;k<middle*fps;k++){
 }
 for(const [k,value] of Object.entries(sample(middle).pose))assert(Math.abs(value-sample(finish.start).pose[k])<1e-9,k)
 const shots=sequence.filter(s=>!s.wide)
-assert.equal(shots.filter(s=>s.drift).length,2)
+assert.equal(shots.length,20)
+assert.equal(duration,147)
 for(const s of shots){
- const a=sample(s.start).pose,b=sample(s.start+s.seconds-.001).pose
- assert(Math.hypot(a.x-b.x,a.z-b.z)<.3,s.name)
- assert.equal(a.pitch,b.pitch)
- assert(Math.abs(a.yaw-b.yaw)/s.seconds<7*Math.PI/180,s.name)
+ const start=sample(s.start)
+ if(s.continuous){
+   const before=sample(s.start-1e-6)
+   for(const [k,v] of Object.entries(start.pose))assert(Math.abs(before.pose[k]-v)<1e-6,s.name+' join '+k)
+   for(let id=0;id<10;id++)assert.equal(before.openings.get(id)||0,start.openings.get(id)||0)
+ }
+ // At least two full seconds of rotation after the camera has stopped travelling.
+ const from=s.start+s.seconds-2.2
+ const tripod=sample(from).pose
+ let yaw=tripod.yaw,sign=0
+ for(let frame=1;frame<Math.round(2.2*fps);frame++){
+   const p=sample(from+frame/fps).pose
+   for(const k of ['x','y','z','pitch','fov','r'])assert.equal(p[k],tripod[k],s.name+' '+k)
+   sign||=Math.sign(p.yaw-yaw)
+   assert((p.yaw-yaw)*sign>0,s.name+' pan stalled or reversed')
+   yaw=p.yaw
+ }
+ assert(Math.abs(yaw-tripod.yaw)>8*Math.PI/180,s.name+' short pan')
+ for(const [id,on,length] of s.doors||[]){
+   if(on<0)continue
+   assert.equal(start.openings.get(id),0)
+   assert.equal(sample(from).openings.get(id),1)
+   assert(on+length<=s.seconds-2.2)
+ }
 }
 assert(plan.seconds-3.88>=2&&plan.seconds-3.88<=3)
 assert.equal(finish.start-sun.start,5)

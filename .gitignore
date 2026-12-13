@@ -185,6 +185,7 @@ deploy/compose.env
 /output/尊崇大三居-自动演示-v2-1080p30.mp4
 /output/尊崇大三居-自动演示-v3-1080p30.mp4
 /output/尊崇大三居-自动演示-v3-1080p60.mp4
+/output/尊崇大三居-自动演示-v4-1080p60.mp4
 
 # Ship the self-contained offline build.
 !/dist/

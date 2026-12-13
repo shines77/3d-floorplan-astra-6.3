@@ -2,7 +2,7 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
-import {sequence,lightOrder} from '../../src/tour.mjs'
+import {tours,sequence,lightOrder} from '../../src/tour.mjs'
 
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
 try{
@@ -12,6 +12,7 @@ try{
    await fresh.goto(url)
    await fresh.locator('#loading').waitFor({state:'hidden'})
    assert.equal(await fresh.locator('html').getAttribute('lang'),expected,locale)
+   assert.equal(await fresh.inputValue('#tourVersion'),'v5.1')
    assert.equal(await fresh.evaluate(()=>localStorage.getItem('apartment.language')),null)
    if(locale==='fr-FR'){
      await fresh.locator('#language').click()
@@ -62,12 +63,21 @@ try{
  await ready()
  assert.equal(await attr('html','lang'),'en')
  assert.equal(await text('#loadTask'),'Ready to explore')
+ assert.equal(await page.inputValue('#tourVersion'),'v3.1')
+ await click('#demo')
+ assert.equal(+await attr('#seek','max'),tours['v3.1'].duration)
+ await click('#exitDemo')
+ await page.selectOption('#tourVersion','v5.1')
+ await page.goto('about:blank')
+ await page.goto(url)
+ await ready()
  assert.equal(await page.inputValue('#tourVersion'),'v5.1')
  await click('#graphics')
  await english('#displaySettings')
  assert.equal(await page.inputValue('#locale'),'en')
  await click('#closeSettings')
  await click('#demo')
+ assert.equal(+await attr('#seek','max'),tours['v5.1'].duration)
  const switchTour=async lang=>{
    await click('#tourGraphics')
    await page.selectOption('#locale',lang)

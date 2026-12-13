@@ -37,7 +37,13 @@ function musicStatus(message,ready=false,values){
 // Cache each arrangement separately and ignore late worker
 // notifications for a cut the viewer has already left.
 const scores=new Map()
-function selectedTour(){return tour?.timeline??tours[$('tourVersion').value]}
+const tourVersion=$('tourVersion'),tourKey='apartment.tourVersion'
+// Restore the selection before starting the first music worker.
+try{
+ const saved=localStorage.getItem(tourKey)
+ if(Object.hasOwn(tours,saved))tourVersion.value=saved
+}catch{}
+function selectedTour(){return tour?.timeline??tours[tourVersion.value]}
 function showScore(track){
  if(track!==scores.get(selectedTour()))return
  if(track.error)musicStatus('演示配乐不可用，可继续浏览')
@@ -62,7 +68,10 @@ function loadScore(timeline){
    console.warn('Music unavailable',err)
  })
 }
-$('tourVersion').onchange=()=>loadScore(selectedTour())
+tourVersion.onchange=()=>{
+ try{localStorage.setItem(tourKey,tourVersion.value)}catch{}
+ loadScore(selectedTour())
+}
 loadScore(selectedTour())?.then(()=>{
  for(const timeline of Object.values(tours))if(!scores.has(timeline))loadScore(timeline)
 })

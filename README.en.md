@@ -24,41 +24,43 @@ Source credit goes to [光年外的Ping@xxuln1](https://x.com/xxuln1/status/2131
 
 ## In the browser
 
-![Daytime cutaway with independent switches for all 12 lighting zones](screenshots/astra-overview.jpg)
+![Daytime cutaway with independent switches for all 12 lighting zones](screenshots/astra-overview.en.jpg)
 
 ## Open the apartment
 
 Save [`dist/index.html`](dist/index.html) to your computer and open it in a modern browser with WebGL 2 support. If your repository viewer shows the source, download the raw file. Everything needed to explore the apartment is in that file. No server, installation or internet connection is required.
 
-The loading screen tracks scene preparation while the music is synthesized locally. The interface is in Simplified Chinese. Choose **自动演示** (guided tour) in the bottom toolbar, or click a room name in **分区照明** (lighting zones) on the right to jump straight in.
+The interface starts in Simplified Chinese. Click **EN** at the top right to switch to English. During a tour, open **Graphics → Language** to switch without interrupting playback. The browser remembers your choice when local storage is available. The original floor plan retains its Chinese labels.
+
+The loading screen tracks scene preparation while the music is synthesized locally. Select **Tour** in the bottom toolbar or click a room name under **Lights** to jump straight in.
 
 ## Explore on your own
 
 | Action | Controls |
 | --- | --- |
-| Inspect the layout | In 全屋 (overview), drag to orbit, right-drag to pan and scroll to zoom. Choose 俯视 for a top view or 原图 to inspect the original drawing. Click the drawing to zoom in. |
-| Walk around | Click a room or select 漫游 (walk). Move with WASD or the arrow keys and drag to look around. On touchscreens, drag to look, pinch to zoom and tap empty space to step forward. |
-| Use first-person controls | The pointer starts unlocked. Click 锁定鼠标 to lock it, move the mouse to look around and click or press E to interact with the object under the reticle. Esc releases the pointer. |
-| Open doors and switch lights | Click a door or use 房门 (doors) to cycle through its available positions. Clearance limits how far a door can open. Control the 12 lighting zones individually or together. |
-| Adjust graphics | Open 图像设置 at the top right. Choose from four quality presets, anti-aliasing and texture filtering. High quality and display-paced rendering are the defaults. Fixed limits range from 30 to 240 FPS. Ctrl + F toggles the live counter. |
+| Inspect the layout | In **Overview**, drag to orbit, right-drag to pan and scroll to zoom. Choose **Top view** for a top view or **Plan** to inspect the original drawing. Click the drawing to zoom in. |
+| Walk around | Click a room or select **Walk**. Move with WASD or the arrow keys and drag to look around. On touchscreens, drag to look, pinch to zoom and tap empty space to step forward. |
+| Use first-person controls | The pointer starts unlocked. Click **Lock pointer** to lock it, move the mouse to look around and click or press E to interact with the object under the reticle. Esc releases the pointer. |
+| Open doors and switch lights | Click a door or use **Doors** to cycle through its available positions. Clearance limits how far a door can open. Control the 12 lighting zones individually or together. |
+| Adjust graphics | Open **Graphics** at the top right. Choose from four quality presets, anti-aliasing and texture filtering. High quality and display-paced rendering are the defaults. Fixed limits range from 30 to 240 FPS. Ctrl + F toggles the live counter. |
 
 ### Listen from the kitchen
 
-Choose 厨房设备 (kitchen), start the tap and turn your head. Try backing into the dining room. Direction, distance, walls, door positions and room reverberation all affect what you hear. Headphones make the differences easier to pick out.
+Choose **Kitchen**, start the tap and turn your head. Try backing into the dining room. Direction, distance, walls, door positions and room reverberation all affect what you hear. Headphones make the differences easier to pick out.
 
-![Running tap and two lit burners beside the appliance and cabinet controls](screenshots/astra-kitchen.jpg)
+![Running tap and two lit burners beside the appliance and cabinet controls](screenshots/astra-kitchen.en.jpg)
 
-Select the sink, cooktop or refrigerator for a closer view. Both burners, the refrigerator door and 17 kitchen cabinet doors operate independently. The shoe and storage cabinets in the entryway are under 房门 (doors).
+Select the sink, cooktop or refrigerator for a closer view. Both burners, the refrigerator door and 17 kitchen cabinet doors operate independently. The shoe and storage cabinets in the entryway are under **Doors**.
 
 ### Watch the day turn to night
 
 The **2 minute 27 second** tour has 25 stages. It starts above the apartment, visits each room and demonstrates the kitchen controls. At night the rooms light up in sequence. The closing shot returns to a daylight view from above and fades into the original plan.
 
-![Stage 19 of the tour with the living room illuminated at night, TV on and player controls visible](screenshots/astra-night.jpg)
+![Stage 19 of the tour with the living room illuminated at night, TV on and player controls visible](screenshots/astra-night.en.jpg)
 
 - Click the picture or press Space to pause and resume. Drag the timeline to seek. The music follows the playhead.
 - Mute or adjust music and effects separately. The living room TV crossfades to a new image every 2 seconds during both day and night tour shots, and every 2.5 seconds in walk mode.
-- In fullscreen, Esc leaves fullscreen while the tour continues. Press Esc again or select 退出 to restore the previous view and device settings.
+- In fullscreen, Esc leaves fullscreen while the tour continues. Press Esc again or select **Exit** to restore the previous view and device settings.
 
 ## Build and test
 
@@ -74,9 +76,10 @@ The [build script](build.cjs) uses esbuild to bundle Three.js, scene code, the i
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Check lighting, appliances, navigation, doors and the mobile layout |
+| `npm run test:i18n` | Check language switching, saved preferences, device state and captions for all 25 stages |
 | `npm run test:tour` | Check the timeline, playback, audio sync, frame pacing and export overlays |
 | `npm run test:spatial` | Check collisions, room access, reflections, burner ignition and spatial audio |
-| `npm run screenshots` | Use Edge and FFmpeg to regenerate the three [856×480 UI screenshots](screenshots/) |
+| `npm run screenshots` | Use Edge and FFmpeg to regenerate three [856×480 screenshots](screenshots/) per language |
 | `npm run video` | Export and validate the MP4 with Edge WebCodecs, FFmpeg and ffprobe |
 
 Video export requires H.264 encoding in Edge and both FFmpeg and ffprobe on your PATH. The exporter samples the timeline frame by frame to produce a **1920×1080, 30 FPS** MP4 with stereo audio. The top-right badge shows the encoded frame rate. Tests can also display a frame number. Back up any existing file at the default destination before exporting to `output/尊崇大三居-自动演示-v3-1080p30.mp4`.

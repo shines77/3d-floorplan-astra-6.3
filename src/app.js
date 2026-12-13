@@ -274,7 +274,7 @@ for(let [x,z,w,d,m] of [[1.8,1.65,3.6,3.3,plank],[1.8,7.46,3.6,3.68,plank],[2.94
  box(x,.005,z,w-.004,.01,d-.004,m)
 }
 floor(9.6,-.91,4.22,1.818,slate);floor(7.01,10.2,6.83,1.798,slate)
-const H=2.83,space=new WalkSpace()
+const H=2.83,space=new WalkSpace(),soundWalls=[]
 const block=(...dimensions)=>space.add(...dimensions)
 // Door leaves stay independent of the batched static meshes.
 function bindLeaf(item,object,w,d){
@@ -290,10 +290,10 @@ function bindLeaf(item,object,w,d){
 }
 function animateTo(it,v){
  it.boundsDirty=true
- if(it.max===2){
- const half=v>=.5?.5:0,t=(v-half)*2
- it.anim(half+.5*t*t*(3-2*t))
- }else it.anim(v*v*(3-2*v))
+ const segments=it.max||1,offset=segments===2&&v>=.5?.5:0
+ const t=(v-offset)*segments,eased=offset+t*t*(3-2*t)/segments
+ it.anim(eased)
+ if(it.kind==='passage')it.aperture=eased
  it.leaves?.forEach(l=>l.sync())
 }
 function moveLeaf(it,next){
@@ -312,6 +312,7 @@ function moveLeaf(it,next){
  it.v=next
 }
 function partition(x1,z1,x2,z2,h=.95,t=.135){
+ soundWalls.push([x1,z1,x2,z2])
  const l=Math.hypot(x2-x1,z2-z1)+.012,a=z1===z2?0:pi/2,x=(x1+x2)/2,z=(z1+z2)/2
  block(x,z,l,t+.018,a)
  shadow(x,z,l,t+.04,a)
@@ -338,6 +339,7 @@ vt(7.5,-1.86,0,1.03);vt(11.7,-1.86,0,1.03)
 hz(-1.8,7.5,8.2,1.22);hz(-1.8,10.92,11.7,1.22)
 function windowAt(x,z,w,b=.72,a=0,n=3,bal=false){
  block(x,z,w,bal?.065:.143,a)
+ if(!bal)soundWalls.push(a?[x,z-w/2,x,z+w/2]:[x-w/2,z,x+w/2,z])
  let g=group(x,0,z,a,base),u=group(x,0,z,a,high)
  if(b)box(0,b/2,0,w,b,.143,wall,0,g)
  let top=bal?1.04:2.45,mid=Math.max(b+.25,1.02)
@@ -1177,7 +1179,7 @@ let sound,mute=false,travel=0,leftFoot=false
 function initAudio(){
  if(!window.AudioContext)return
  if(!sound){
- sound=new ApartmentAudio(devices)
+ sound=new ApartmentAudio(devices,rooms,passages,soundWalls)
  sound.listen(mode==='walk',pose)
  sound.mix(mute)
  }

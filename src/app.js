@@ -92,8 +92,8 @@ const rooms=[
  ['次卧','bed',1.81,7.05,3.62,4.52,3.17,8.87,1.33,7.27],
  ['次卧 / 书房','book',1.8,1.66,3.6,3.32,2.67,2.91,1.15,1.08],
  ['衣帽间','shirt',12.45,4.23,3.94,1.73,10.85,4.07,13.9,4.22],
- ['主卫','bath',13.04,1.67,2.66,3.34,13.42,3,13,.75],
- ['公卫','bath',1.14,4.48,2.28,2.29,1.88,4.17,.8,5.32],
+ ['主卫','bath',13.04,1.67,2.66,3.34,12.665,2.387,13.837,1.414],
+ ['公卫','bath',1.14,4.48,2.28,2.29,1.049,4.445,1.645,3.53],
  ['景观阳台','plant',7.03,10.2,6.91,1.8,8.8,10.02,5.19,10.1],
  ['生活阳台','wash',9.58,-.9,4.18,1.8,8.05,-.56,11.1,-.98]
 ].map(([name,icon,x,z,w,d,cx,cz,tx,tz],i)=>({name,icon,x,z,w,d,cx,cz,tx,tz,on:![7,9,11].includes(i),lamps:[]}))
@@ -382,20 +382,45 @@ function plant(x,y,z,h=.8,p=base,color=porcelain){
  }
  if(!y)shadow(x,z,h*.47,h*.47)
 }
+function lathe(profile,m,p,x,y,z,n=32){
+ const key='lathe:'+n+profile.join(';')
+ const g=geo(key,()=>new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),n))
+ return mesh(g,m,x,y,z,p)
+}
 function vase(x,y,z,h=.28,p=base,m=porcelain){
- let g=group(x,y,z,0,p);g.scale.setScalar(h)
- ball(0,.38,0,.35,.4,.35,m,g);cyl(0,.71,0,.129,.52,m,g,.22)
- cyl(0,.974,0,.112,.009,espresso,g)
- for(let i=0;i<8;i++){
- let a=sin(i*2.4)*rand()*.69,b=cos(i*2.4)*rand()*.58,k=1.5+rand()*.83
- leg(g,0,.92,0,a,k,b,.012,0x5b643e)
- for(let j=0;j<3;j++)ball(a*(1-j*.14),k-.18*j,b,.125,.114,.123,pick([cream,cream,cognac,sage]),g)
+ const g=group(x,y,z,0,p);g.scale.setScalar(h)
+ lathe([[0,0],[.218,0],[.241,.02],[.296,.11],[.312,.37],[.302,.54],[.246,.683],[.128,.808],[.114,.966],[.129,.988],[.127,1],[.098,1],[.091,.85]],m,g,0,0,0)
+ cyl(0,.915,0,.096,.012,espresso,g)
+ for(let i=0;i<7;i++){
+ let branch=group(0,.921,0,i*2.399,g)
+ let X=.29+rand()*.691,Y=.771+rand()*.986
+ tube([[0,0,0],[X*.136,Y*.26,.02],[X*.58,Y*.731,-.03],[X,Y,0]],.009,0x56472c,branch)
+ for(let j=0;j<7;j++){
+ let t=j*.094+.36,u=t**1.47,side=j%2?1:-1
+ let xx=X*u,yy=Y*t
+ let b=ball(xx+.032,yy+.074,.103*side,.076,.16,.009,pick([0x49553b,0x809071,0x647759]),branch)
+ b.rotation.set(side*.967,.34,-.34)
+ }
+ if(i%3===0)for(let j=0;j<7;j++){
+ let a=j*tau/7
+ const petal=ball(X+.067*sin(a),Y+.032,.067*cos(a),.071,.104,.039,cream,branch)
+ petal.rotation.order='YXZ';petal.rotation.y=a;petal.rotation.x=.59
+ }
  }
 }
 function books(x,y,z,p=base){
  for(let i=0;i<3;i++){
- let g=group(x,y+i*.037,z,i*.14,p)
- box(0,.017,0,.26,.035,.19,[espresso,cream,sage][i],.004,g);box(.009,.017,0,.25,.022,.192,cream,.003,g)
+ let g=group(x,y+i*.032,z,i*.137,p)
+ let w=.297-i*.014,d=.206-i*.008,m=[espresso,cream,sage][i]
+ box(0,.016,0,w-.007,.027,d-.005,sand,.001,g)
+ for(let y of [.002,.03])box(0,y,0,w,.004,d,m,.001,g)
+ box(0,.016,-d/2,w,.031,.008,m,.003,g)
+ for(let s of [-1,1])for(let k of [0,1])box(s*(w/2-.019-.004*k),.016,-d/2-.004,.0017,.026,.001,brass,0,g)
+ if(i===2){
+ box(-.014,.0326,-.026,.105,.001,.087,cream,0,g)
+ ball(-.014,.034,-.024,.032,.001,.032,cognac,g)
+ for(let k=0;k<3;k++)box(-.028,.033,.046+k*.008,.078-k*.012,.001,.002,cream,0,g)
+ }
  }
 }
 function rug(x,z,w,d,m,rot=0){
@@ -408,6 +433,10 @@ function rug(x,z,w,d,m,rot=0){
 function chair(x,z,a=0,m=sand,scale=1,lounge=false){
  let p=group(x,0,z,a,base);p.scale.setScalar(scale);shadow(x,z,.51*scale,.49*scale,a)
  feet(p,.184,.162,.4,walnut,.024)
+ for(let i of [-1,1]){
+ leg(p,i*.191,.268,-.176,i*.191,.268,.176,.012,walnut)
+ for(let j of [-1,1])cyl(i*.222,.031,j*.201,.021,.033,brass,p,.018,12)
+ }
  box(0,.385,0,.497,.056,.47,walnut,.023,p);box(0,.444,0,.47,.111,.461,m,.055,p)
  for(let s of [-1,1]){
  leg(p,s*.215,.36,-.167,s*.221,.784,-.213,.024,walnut)
@@ -450,10 +479,24 @@ function closet(x,z,w,a=0,h=2.48,depth=.54){
 function art(x,y,z,w,h,a=0,p=high){
  let g=group(x,y,z,a,p)
  box(0,0,0,w,h,.041,espresso,0,g);box(0,0,.022,w-.048,h-.048,.009,cream,0,g)
- ball(-w*.146,h*.107,.028,w*.224,h*.254,.004,cognac,g)
- box(w*.14,-h*.128,.035,w*.27,h*.486,.007,navy,.002,g)
- ball(w*.14,h*.109,.036,w*.135,w*.135,.006,navy,g)
- box(-w*.164,-h*.235,.04,w*.39,h*.107,.005,sage,0,g)
+ // Layered ink washes on warm paper, with a separate drawing for each room.
+ let page=canvas(512),sunX=126+rand()*257
+ page.fillStyle='#ece5d6';page.fillRect(0,0,512,512)
+ page.fillStyle='#bc734b';page.beginPath();page.ellipse(sunX,123,53*h/w,53,0,0,tau);page.fill()
+ let palettes=[['#cdc5ad','#abb1a2','#848f7c','#465c52','#213c35'],['#dfc6a6','#c59872','#996f50','#665650','#302f33'],['#cfcdc2','#97a2a3','#667780','#465667','#2c363f']]
+ const tones=palettes[Math.floor(rand()*3)]
+ for(let j=0;j<5;j++){
+ let ph=rand()*tau
+ page.fillStyle=tones[j];page.beginPath();page.moveTo(0,514)
+ for(let u=0;u<=512;u+=2){
+ const yy=218+j*49+47*sin(u*.011+ph)+17*sin(u*.032+ph*2)+1.8*sin(u*.174)+rand()*6
+ page.lineTo(u,yy)
+ }
+ page.lineTo(512,514);page.fill()
+ }
+ grain(page,23)
+ const artMat=mat(0xffffff,tex(page,0),.9)
+ mesh(new T.PlaneGeometry(w-.121,h-.121),artMat,0,0,.029,g)
 }
 // Reflectors use their own camera layer to prevent mirror recursion.
 const mirrors=[]
@@ -601,7 +644,12 @@ rug(4.838,.598,1.247,.762,charcoal);vase(3.942,1.1,.64,.301)
 box(3.94,.227,2.59,.459,.443,1.11,sand,.091)
 art(3.685,1.66,2.59,.772,.858,pi/2)
 closet(6.764,.303,1.409,0,.9,.407);vase(6.431,.902,.312);books(7.017,.902,.323)
-art(6.772,1.61,.131,1.1,.795)
+const diningClock=group(6.772,1.729,.144,0,high)
+ring(0,0,0,.297,.011,brass,diningClock).rotation.x=0
+cyl(0,0,0,.288,.022,trav,diningClock,undefined,64).rotation.x=pi/2
+for(let j=0;j<12;j++)box(.246*sin(j*pi/6),.246*cos(j*pi/6),.017,.008,.037,.008,espresso,0,diningClock).rotation.z=-j*pi/6
+for(let [a,r] of [[1.05,.197],[-1.03,.146]])leg(diningClock,0,0,.028,r*sin(a),r*cos(a),.028,.008,black)
+ball(0,0,.033,.018,.018,.012,brass,diningClock)
 
 // Living and dining
 // Timber feature wall
@@ -640,30 +688,44 @@ box(7.745,.836,7.041,.398,.055,2.001,oak,.018)
 books(7.742,.863,7.595);vase(7.747,.863,6.438,.269)
 chair(5.722,5.38,-.174,cream,1.338,true);chair(5.493,8.477,pi-.246,cognac,1.32,true);chair(9.37,8.41,-2.181,sage,1.359,true)
 shadow(5.666,7.001,.759,1.37)
+shadow(7.745,7.041,.382,1.968)
+for(let z of [5.448,8.644])shadow(6.998,z,.326,.326)
 box(5.666,.196,7.001,.534,.354,1.172,espresso,.069)
 box(5.666,.406,7.001,.809,.103,1.446,stone,.045)
 books(5.623,.462,6.679);plant(5.737,.46,7.312,.427)
 plant(4.133,0,8.722,1.271);plant(9.572,0,5.326,1.014)
 shadow(7.36,2.018,.992,2.01)
-box(7.36,.77,2.018,1.012,.093,1.989,oak,.043)
+box(7.36,.737,2.018,.956,.076,1.93,walnut,.032)
+box(7.36,.789,2.018,1.012,.056,1.989,trav,.024)
+box(7.36,.819,2.018,.281,.004,1.96,sand)
+box(6.056,1.387,1.704,.02,2.76,3.084,espresso,0,high)
+for(let j=0;j<7;j++)box(6.075,1.388,.391+j*.436,.024,2.749,.432,walnut,.003,high)
+art(6.117,1.63,1.681,1.634,.927,pi/2)
 for(let s of [-1,1]){
  box(7.36,.37,2.018+s*.61,.649,.741,.135,espresso,.037)
  for(let j=-1;j<=1;j++){
  let z=2.018+j*.648,x=7.36+s*.298
  chair(7.36+s*.754,z,-s*pi/2,j===0?sage:sand)
- cyl(x,.823,z,.197,.012,walnut)
- cyl(x,.836,z,.14,.022,porcelain,base,.094);ring(x,.852,z,.129,.008,porcelain)
- cyl(x,.865,z,.067,.037,porcelain,base,.048)
- for(let k=0;k<2;k++)box(x,.84,z+.163+k*.016,.215,.01,.009,brass,.004)
- cyl(x-s*.185,.891,z-.147,.038,.128,glass)
+ cyl(x,.823,z,.191,.009,espresso)
+ ring(x,.828,z,.178,.002,brass)
+ lathe([[0,0],[.093,0],[.105,.006],[.128,.027],[.14,.032],[.14,.036],[.123,.033],[.09,.012],[0,.012]],porcelain,base,x,.83,z)
+ ring(x,.866,z,.136,.0016,brass)
+ lathe([[0,0],[.036,0],[.039,.007],[.061,.036],[.065,.056],[.061,.056],[.052,.034],[.031,.012],[0,.012]],porcelain,base,x,.845,z)
+ for(let k=0;k<2;k++)box(x,.84,z+.157+k*.014,.215,.008,.007,brass,.003)
+ const gx=x-s*.17
+ lathe([[0,0],[.034,0],[.034,.005],[.005,.009],[.004,.076],[.037,.097],[.043,.126],[.035,.18],[.033,.18],[.041,.126],[.033,.098],[0,.084]],glass,base,gx,.818,z-.169)
+ ring(gx,.998,z-.169,.034,.0012,steel)
+ cyl(gx,.861,z-.169,.002,.078,steel)
  }
 }
 vase(7.36,.826,2.018,.315,base,graphite)
 for(let i=-1;i<=1;i++){
  let z=2.018+i*.49
  cyl(7.36,2.365,z,.009,.925,black,inside)
- cyl(7.36,1.988,z,.051,.221,brass,inside,.198)
- ball(7.36,1.885,z,.123,.079,.123,bulb(1),inside)
+ cyl(7.36,2.052,z,.038,.166,brass,inside)
+ ring(7.36,1.955,z,.155,.009,brass,inside)
+ ball(7.36,1.966,z,.149,.136,.149,bulb(1),inside)
+ cyl(7.36,2.114,z,.047,.039,espresso,inside)
 }
 for(let s of [-1,1])chair(5.346+s*.693,10.019,-s*.64,sage,1.18,true)
 cyl(5.346,.242,10.437,.076,.484,brass,base,.173);cyl(5.346,.488,10.437,.32,.044,oak);plant(5.346,.513,10.437,.278)
@@ -678,14 +740,29 @@ function toilet(x,z,a){
 }
 function vanity(x,z,a,w,n){
  let p=group(x,0,z,a,base);shadow(x,z,w,.541,a)
- box(0,.465,0,w,.621,.511,oak,.036,p)
+ box(0,.465,0,w,.621,.511,walnut,.018,p)
+ for(let j=0;j<n*2;j++){
+ let sx=(j-(n*2-1)*.5)*w/(n*2)
+ box(sx,.468,.259,w/(n*2)-.009,.594,.028,oak,.008,p)
+ box(sx,.726,.286,w/(n*2)-.029,.013,.023,brass,.004,p)
+ }
  box(0,.794,0,w+.015,.072,.548,stone,.019,p)
  for(let i=0;i<n;i++){
  let xx=(i-(n-1)/2)*w/n
- box(xx,.86,.055,.484,.122,.339,porcelain,.057,p);box(xx,.922,.055,.427,.007,.291,0xcfd4cf,.003,p)
- cyl(xx,.931,.055,.029,.012,steel,p)
+ const basin=lathe([[0,0],[.156,0],[.181,.012],[.209,.041],[.242,.103],[.246,.123],[.244,.13],[.229,.13],[.224,.117],[.207,.082],[.177,.05],[.12,.033],[0,.026]],porcelain,p,xx,.833,.043,56)
+ basin.scale.z=.704
+ cyl(xx,.864,.043,.026,.008,steel,p)
+ cyl(xx,.855,-.174,.026,.05,steel,p)
  tube([[xx,.83,-.174],[xx,1.072,-.174],[xx,1.076,-.052],[xx,1.042,-.042]],.016,steel,p)
+ for(let j=0;j<2;j++){
+ let sx=xx+.326+j*.084
+ cyl(sx,.9,-.051,.032,.14,j?espresso:walnut,p);cyl(sx,.9,-.051,.033,.06,cream,p)
+ cyl(sx,.991,-.051,.012,.049,brass,p)
+ box(sx,1.018,-.038,.017,.013,.047,brass,.004,p)
+ }
+ for(let j=0;j<3;j++)box(xx-.341,.854+j*.057,.04,.146,.057,.266,j===1?sand:cream,.025,p)
  let g=group(x,1.662,z,a,high)
+ ring(xx,0,-.237,.351,.009,bulb(x>10?8:x>7?11:9),g).rotation.x=0
  let b=ring(xx,0,-.228,.323,.018,brass,g);b.rotation.x=0
  cyl(xx,0,-.231,.318,.02,mat(0xc9d8da,null,.058,.96),g).rotation.x=pi/2
  reflector(x+xx*cos(a)-.216*sin(a),1.662,z-xx*sin(a)-.216*cos(a),a,new T.CircleGeometry(.314,64))
@@ -700,12 +777,25 @@ function shower(x,z,a){
  cyl(-.121,1.55,-.47,.016,1.31,steel,p)
  box(-.121,2.188,-.29,.03,.032,.39,steel,.012,p);cyl(-.121,2.154,-.105,.137,.046,steel,p)
  box(-.121,1.021,-.442,.252,.066,.096,steel,.026,p)
+ box(.47,1.917,0,.022,.022,1.096,graphite,0,p)
+ box(.201,1.917,.536,.542,.022,.022,graphite,0,p)
+ box(.015,1.034,.576,.019,.268,.028,steel,.008,p)
+ for(let k of [-1,1])box(.015,1.034+k*.11,.556,.019,.019,.057,steel,.005,p)
+ box(-.051,.09,-.29,.5,.013,.063,steel,.005,p)
+ box(-.051,.097,-.29,.463,.004,.012,black,0,p)
 }
 toilet(.597,3.773,0);toilet(12.132,2.79,pi/2)
 vanity(1.684,3.694,0,1.012,1);vanity(1.68,5.24,pi,1.023,1);vanity(14.029,2.174,-pi/2,2.038,2)
 shower(.581,4.976,0);shower(12.289,1.656,0)
-box(13.227,.33,.571,2.094,.614,.884,porcelain,.209);box(13.227,.635,.571,1.86,.02,.727,0xbacbc9,.01)
-box(13.227,.648,.571,1.713,.02,.588,0xe2e9e5,.009);cyl(12.535,.668,.571,.04,.024,steel)
+const tub=lathe([[0,0],[.79,0],[.85,.04],[.974,.42],[.996,.56],[.991,.592],[.974,.603],[.919,.603],[.903,.58],[.875,.422],[.768,.194],[.664,.132],[0,.123]],porcelain,base,13.227,.018,.571,72)
+tub.scale.z=.439
+cyl(12.809,.148,.571,.037,.009,steel)
+tube([[14.166,0,.93],[14.166,.731,.93],[14.133,.816,.899],[13.939,.824,.787],[13.921,.776,.772]],.021,steel)
+box(13.998,1.338,.105,.466,.046,.152,walnut,.009)
+for(let i of [-1,0,1]){
+ cyl(13.998+i*.115,1.442,.144,.039,.159,i?sage:espresso)
+ cyl(13.998+i*.115,1.541,.144,.023,.033,brass)
+}
 vanity(8.001,-1.197,pi/2,.923,1);plant(10.336,0,-1.331,.738)
 box(11.169,.467,-1.26,.793,.914,.779,porcelain,.05)
 for(let [r,z,m] of [[.292,-.862,graphite],[.239,-.839,steel],[.211,-.815,0x263841]])cyl(11.169,.441,z,r,.042,m).rotation.x=pi/2
@@ -719,7 +809,7 @@ const cabinets=[]
 function cupboard(x,z,a,w,n,upper=false,sink=false,signs=[]){
  const h=upper?.822:.765,d=upper?.355:.607,y=upper?1.589:.085
  let par=upper?kTop:base,g=group(x,y,z,a,par)
- if(!upper){shadow(x,z,w,d,a);box(0,-.047,-.035,w,.108,d-.08,espresso,0,g)}
+ if(!upper){shadow(x,z,w,d,a);box(0,-.037,-.035,w,.09,d-.09,black,0,g)}
  box(0,h/2,-d/2,w,h,.028,espresso,0,g)
  for(let i=0;i<=n;i++){let ht=sink&&i>0&&i<n?h-.165:h;box((i-n/2)*w/n,ht/2,0,.026,ht,d,ash,0,g)}
  for(let yy of [0,h*.481,h])if(!sink||yy===0)box(0,yy,0,w,.024,d,ash,0,g)
@@ -736,7 +826,12 @@ function cupboard(x,z,a,w,n,upper=false,sink=false,signs=[]){
  }
  let p=group(x,y,z,a,scene),hinge=group(xx-s*ww/2,0,d/2+.022,0,p)
  box(s*ww/2,h/2,0,ww,h-.014,.039,upper?ash:fronts,.007,hinge)
- box(s*(ww-.063),upper?.128:h-.143,.037,.017,.183,.04,brass,.006,hinge)
+ let pull=upper?.128:h-.143
+ cyl(s*(ww-.057),pull,.058,.009,.191,brass,hinge)
+ for(let k of [-1,1]){
+ box(s*(ww-.057),pull+k*.071,.036,.014,.015,.041,brass,.005,hinge)
+ box(s*.032,h/2+k*.246,-.032,.056,.041,.028,steel,.005,hinge)
+ }
  const id=cabinets.filter(c=>c.upper===upper).length+1
  let it=action((upper?'吊柜 ':'地柜 ')+String(id).padStart(2,'0'),p,'door',v=>hinge.rotation.y=-s*1.49*v)
  it.upper=upper;cabinets.push(it)
@@ -765,7 +860,14 @@ for(let z of [.238,.591])box(10.1,.813,z,.947,.206,.024,steel)
 for(let x of [9.871,10.32]){cyl(x,.741,.427,.046,.012,graphite);ring(x,.747,.427,.039,.005,steel);cyl(x,.748,.427,.018,.006,steel)}
 box(11.594,1.225,1.654,.044,.654,3.145,stone,.006)
 box(11.32,1.705,1.718,.532,.159,.871,hob,.022,kTop)
-box(11.388,2.096,1.718,.401,.686,.533,steel,.031,kTop)
+box(11.388,2.096,1.718,.401,.686,.533,steel,.014,kTop)
+box(11.051,1.64,1.718,.012,.009,.841,steel,0,kTop)
+for(let i=-2;i<=2;i++){
+ const z=1.718+i*.053
+ cyl(11.052,1.701,z,.012,.006,graphite,kTop).rotation.z=pi/2
+ cyl(11.047,1.701,z,.006,.006,i===0?bulb(2):steel,kTop).rotation.z=pi/2
+}
+for(let i=0;i<21;i++)box(11.442,1.624,1.398+i*.031,.191,.009,.015,steel,.002,kTop)
 box(11.198,1.615,1.718,.161,.026,.683,bulb(2),.009,kTop)
 for(let i=0;i<3;i++){
  cyl(11.383,.996,2.683+i*.181,.071,.161,enamel)
@@ -778,6 +880,15 @@ for(let i=0;i<5;i++){
  ball(x+.01,1.078,z,.023,.006,.021,0x496428)
 }
 plant(9.187,.926,.362,.424)
+for(let [x,z,h,m] of [[9.434,.239,.16,espresso],[9.544,.236,.118,sage],[11.239,.917,.24,0x41402b],[11.433,.959,.22,espresso]]){
+ cyl(x,.923+h*.5,z,.042,h,m)
+ cyl(x,.922+h,z,.021,.041,m,base,.042)
+ cyl(x,.96+h,z,.015,.05,brass)
+ cyl(x,.917+h*.52,z,.0425,h*.48,cream)
+ for(let i=0;i<3;i++)box(x,.914+h*.515+i*.009,z+.043,.035,.002,.002,graphite)
+}
+box(9.434,1.139,.26,.014,.015,.059,brass,.004)
+box(11.45,.943,.401,.191,.042,.501,walnut,.014)
 box(11.411,1.124,.541,.048,.426,.325,oak,.024).rotation.z=-.176
 cyl(11.187,1.018,.47,.089,.198,porcelain)
 for(let i=0;i<6;i++)leg(base,11.187,.957,.47,11.187+rand()*.178-.089,1.291+rand()*.085,.47+rand()*.126-.063,.012,walnut)

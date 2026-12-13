@@ -2,16 +2,17 @@ import {cabinetTravel} from './door-audio.mjs'
 
 // Local seconds, x, z, compass heading, downward tilt, eye height, vertical FOV.
 // Travel time excludes the final pan and the still frame. A null heading
-// joins directly to the next shot, which inherits this shot's last pose.
+// joins directly to the next shot. 'moving' finishes the pan on arrival.
 function room(name,zone,travel,path,arrival,heading,options={}){
  const keys=[...path,[travel,...arrival]]
  const joins=heading===null,hold=options.hold??.8
- if(!joins){
+ const movingPan=heading==='moving'
+ if(!joins&&!movingPan){
    const [x,z,,tilt,y,fov]=arrival
    keys.push([travel+2,x,z,heading,tilt,y,fov])
  }
  const seconds=keys.at(-1)[0]+hold
- return {name,zone,seconds,keys,joins,hold,...options}
+ return {name,zone,seconds,keys,joins,movingPan,hold,...options}
 }
 const wide=(name,seconds,kind,night=false)=>({name,seconds,wide:kind,night})
 export const lightOrder=[0,1,4,5,6,2,3,7,8,9,10,11]
@@ -24,8 +25,8 @@ export const sequence=[
    [2.95,4.81,.55,181,8,1.5,59],[4.85,4.86,2.64,175,8,1.5,59]
  ],[5.09,3.72,162,9,1.49,59],null,{hold:0,doors:[[0,.12,1.14]]}),
  room('客厅',0,5,[
-   [1.65,6.11,4.42,171,9,1.51,59],[3.3,7.77,4.51,189,10,1.52,58]
- ],[8.91,4.88,211,9,1.55,58],231,{doors:[[0,-2,1]]}),
+   [1.65,6.11,4.42,176,9,1.51,59],[3.3,7.77,4.51,205,10,1.52,58]
+ ],[8.91,4.88,231,9,1.55,58],'moving',{doors:[[0,-2,1]]}),
  room('餐厅',1,3.5,[
    [0,6.23,4.66,27,8,1.51,57],[1.85,7.42,4.48,1,9,1.49,58]
  ],[8.07,3.99,-17,10,1.51,59],null),
@@ -88,6 +89,8 @@ export const sequence=[
  wide('尊崇大三居',1.5,'end'),
  wide('原始户型平面图',6.5,'plan')
 ]
+const clamp=t=>Math.max(0,Math.min(1,t))
+const smooth=t=>t*t*(3-2*t)
 export let duration=0
 for(const [i,stage] of sequence.entries()){
  const previous=sequence[i-1]
@@ -100,13 +103,17 @@ for(const [i,stage] of sequence.entries()){
      const left=previous.keys.at(-2),right=stage.keys[1]
      stage.beforeKey=[left[0]-previous.seconds,...left.slice(1)]
      previous.afterKey=[previous.seconds+right[0],...right.slice(1)]
+     const [,open,travel]=previous.doors[0]
+     planWalk(previous,open+travel)
+     planWalk(stage)
    }
  }
+}
+// The entry and living-room splines determine their own playback lengths.
+for(const stage of sequence){
  stage.start=duration
  duration=Math.round((duration+stage.seconds)*1000)/1000
 }
-const clamp=t=>Math.max(0,Math.min(1,t))
-const smooth=t=>t*t*(3-2*t)
 
 // Shape-preserving Hermite splines avoid overshooting jambs at tight corners.
 function camera({keys,beforeKey,afterKey},t){
@@ -126,11 +133,60 @@ function camera({keys,beforeKey,afterKey},t){
  return {x,y,z,yaw:heading*Math.PI/180,pitch:tilt*Math.PI/180,r:0,fov}
 }
 
+// Integrate a smooth speed ramp. Its distance and velocity are continuous
+// both when starting and when settling into the new pace.
+function ramp(t,seconds){
+ if(t<=0)return 0
+ if(t>=seconds)return t-seconds/2
+ const u=t/seconds
+ return seconds*u*u*u*(1-u/2)
+}
+
+// Measure the authored path once. Only the camera clock changes: doors,
+// captions and the TV still run in real seconds.
+function planWalk(stage,wait=0){
+ const end=stage.keys.at(-1)[0],count=Math.ceil(end*120),path=[]
+ let length=0,threshold=0
+ for(let i=0;i<=count;i++){
+   const {x,y,z}=camera(stage,end*i/count),p=path.at(-1)
+   if(p){
+     const step=Math.hypot(x-p.x,y-p.y,z-p.z)
+     if(p.z<0&&z>=0)threshold=length-step*p.z/(z-p.z)
+     length+=step
+   }
+   path.push({x,y,z,length})
+ }
+ // Walk gently to the threshold, then build up to the shared cruising speed.
+ const slow=.5,cruise=.75,startup=1,accel=1.8
+ const crossing=startup/2+threshold/slow
+ const lead=wait?wait+crossing+(accel/2)*(1-slow/cruise)-threshold/cruise:0
+ const travel=lead+length/cruise
+ stage.travel=Math.round(travel*1000)/1000
+ stage.seconds=stage.travel+stage.hold
+ stage.walk=t=>{
+   if(t>=stage.travel)return camera(stage,end)
+   const elapsed=(t-wait)*(travel-wait)/(stage.travel-wait)
+   if(elapsed<=0)return camera(stage,0)
+   const distance=wait?slow*ramp(elapsed,startup)+(cruise-slow)*ramp(elapsed-crossing,accel):cruise*elapsed
+   let lo=0,hi=count
+   while(hi-lo>1){
+     const m=(lo+hi)>>1
+     if(path[m].length<distance)lo=m
+     else hi=m
+   }
+   const a=path[lo],b=path[hi],u=(distance-a.length)/(b.length-a.length)
+   // Pan on a distance clock, avoiding a whip at the original spline's slow endpoints.
+   const pose=camera(stage,end*distance/length)
+   for(const k of ['x','y','z'])pose[k]=a[k]+(b[k]-a[k])*u
+   return pose
+ }
+}
+
 export function sample(time,aspect=16/9){
  const index=Math.max(0,sequence.findLastIndex(s=>time>=s.start))
  const stage=sequence[index],{zone,wide,night,seconds,keys,actions,doors}=stage
  const t=time-stage.start,u=clamp(t/seconds)
- const sceneTime=wide?t:Math.min(t,keys.at(-1)[0])
+ const sceneTime=wide?t:Math.min(t,stage.travel??keys.at(-1)[0])
  const levels=new Map(),lights=[],openings=new Map([[7,zone===1?0:1]])
  let pose,detail=''
  if(wide){
@@ -147,7 +203,7 @@ export function sample(time,aspect=16/9){
      detail=lights.length===0?'全屋熄灯':lights.length===12?'全屋亮灯':''
    }
  }else{
-   pose=camera(stage,sceneTime)
+   pose=stage.walk?stage.walk(sceneTime):camera(stage,sceneTime)
    if(night){
      if(t>=1.54)lights.push(zone)
      detail=lights.length?'灯光开启':'灯光关闭'

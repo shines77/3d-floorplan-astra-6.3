@@ -55,7 +55,37 @@ const clock=new Transport({state:'running',currentTime:0,createGain:()=>({connec
 clock.play(42)
 const base=performance.now()
 assert(Math.abs(clock.position(base+1000/30)-clock.position(base)-1/30)<.00001)
-assert.equal(duration,161)
+assert.equal(duration,sequence.at(-1).start+sequence.at(-1).seconds)
+const [,entry,living]=sequence
+const [,open,doorTravel]=entry.doors[0],wait=open+doorTravel
+const initial=sample(entry.start).pose
+assert.deepEqual([initial.x,initial.y,initial.z],[4.76,1.51,-1.4])
+assert(living.movingPan)
+const walkEnd=living.start+living.travel
+for(const hz of [30,60,120,240]){
+ let before=initial,prevSpeed=0,crossed=false
+ for(let i=1;i<=Math.floor((walkEnd-entry.start)*hz);i++){
+   const t=i/hz,p=sample(entry.start+t).pose
+   const speed=Math.hypot(p.x-before.x,p.y-before.y,p.z-before.z)*hz
+   if(t<=wait)assert.deepEqual(p,initial)
+   else{
+     assert(speed>0&&speed<.751)
+     assert(speed>=prevSpeed-.001,'Abrupt speed loss at '+t)
+     if(!crossed&&p.z>=0){
+       crossed=true
+       assert(Math.abs(speed-.5)<.002)
+     }
+     if(p.z>1.2)assert(Math.abs(speed-.75)<.001,'Uneven walk at '+t)
+     if(t>entry.seconds+1/hz)assert(p.yaw>before.yaw,'TV pan stopped at '+t)
+   }
+   prevSpeed=speed
+   before=p
+ }
+ assert(crossed)
+}
+const finalTV=sample(walkEnd+.01).pose
+assert(Math.abs(finalTV.yaw*180/Math.PI-231)<1e-8)
+assert.deepEqual(finalTV,sample(walkEnd+.79).pose)
 assert.equal(new Set(sequence.filter(s=>!s.wide&&!s.night).map(s=>s.zone)).size,12)
 const [orbit,sun,finish,plan]=sequence.slice(-4)
 assert.equal(fps,60)
@@ -88,15 +118,15 @@ for(const s of shots){
    assert.equal(before.tvTime,start.tvTime)
    for(let id=0;id<10;id++)assert.equal(before.openings.get(id)||0,start.openings.get(id)||0)
  }
- const stop=s.start+s.keys.at(-1)[0]
+ const stop=s.start+(s.travel??s.keys.at(-1)[0])
  const still=sample(stop+1e-7)
  assert.equal(s.hold,s.zone===3?0:.8)
  for(let frame=1;frame<s.hold*fps;frame++){
    const p=sample(stop+frame/fps)
    for(const k of ['pose','sceneTime','tvTime','openings','levels','lights'])assert.deepEqual(p[k],still[k],s.name+' hold '+k)
  }
- const arrival=s.joins?stop:stop-2
- if(!s.joins){
+ const arrival=s.joins||s.movingPan?stop:stop-2
+ if(!s.joins&&!s.movingPan){
    const tripod=sample(arrival).pose
    const sign=Math.sign(still.pose.yaw-tripod.yaw)
    let yaw=tripod.yaw
@@ -112,7 +142,7 @@ for(const s of shots){
    const p=sample(s.start+frame/fps).pose
    const speed=Math.hypot(p.x-previous.x,p.z-previous.z)*fps
    assert(speed<1.4,s.name+' moves too fast')
-   if(s.joins&&frame<(arrival-s.start)*fps)assert(speed>0,s.name+' unexpected stationary pan')
+   if(s.joins&&frame>(s===entry?wait*fps:0)&&frame<(arrival-s.start)*fps)assert(speed>0,s.name+' unexpected stationary pan')
    previous=p
  }
  for(const [id,on,length] of s.doors||[]){

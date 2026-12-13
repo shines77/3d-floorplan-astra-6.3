@@ -703,7 +703,21 @@ function television(x,z,a,w,living=false){
  box(0,1.095,-.079,w*.869,w*.472,.011,mat(0x141d24,null,.137,.38),.005,p)
  reflector(x-.069*sin(a),1.095,z-.069*cos(a),a,new T.PlaneGeometry(w*.866,w*.47),true)
  if(living){
-   livingTV=new T.Mesh(new T.PlaneGeometry(w*.866,w*.47),new T.MeshBasicMaterial({map:slides[0]}))
+   const screen=new T.ShaderMaterial({
+     uniforms:{previous:{value:slides[0]},current:{value:slides[0]},fade:{value:1},brightness:{value:1}},
+     vertexShader:`varying vec2 st;
+       void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+     fragmentShader:`varying vec2 st;
+       uniform sampler2D previous,current;
+       uniform float fade,brightness;
+       void main(){
+         vec3 rgb=mix(texture2D(previous,st).rgb,texture2D(current,st).rgb,fade);
+         gl_FragColor=vec4(rgb*brightness,1.);
+         #include <tonemapping_fragment>
+         #include <colorspace_fragment>
+       }`
+   })
+   livingTV=new T.Mesh(new T.PlaneGeometry(w*.866,w*.47),screen)
    livingTV.position.set(x-.066*sin(a),1.095,z-.066*cos(a))
    livingTV.rotation.y=a;livingTV.visible=false;scene.add(livingTV)
  }
@@ -1748,14 +1762,23 @@ const pass=new T.ShaderMaterial({
  gl_FragColor.rgb*=gl_FragColor.a*(1.-.17*dot(lens,lens));
  }`})
 postScene.add(new T.Mesh(new T.PlaneGeometry(2,2),pass))
-function renderFrame(){
+function updateTelevision(t){
  livingTV.visible=mode==='walk'&&room===0
- if(livingTV.visible){
-   const t=tour?tour.time-sequence[tour.shot].start:performance.now()*.001
-   const slide=tour?Math.floor(t/(night?2.25:2.5)):Math.floor(t/5)
-   livingTV.material.map=slides[(slide+Number(night))%slides.length]
-   livingTV.material.color.setScalar(night?.48:.86)
- }
+ if(!livingTV.visible)return
+ // In the player, derive both textures and opacity from the exact shot time, including seeks.
+ const seconds=tour?tour.time-sequence[tour.shot].start:t*.001
+ const period=tour?(night?2.25:2.5):5
+ const slide=Math.floor(seconds/period)
+ const index=(slide+Number(night))%slides.length
+ const fade=slide?T.MathUtils.smoothstep(seconds-slide*period,0,.72):1
+ const u=livingTV.material.uniforms
+ if(u.current.value!==slides[index]||u.fade.value!==fade)dirty=true
+ u.previous.value=slides[(index+slides.length-1)%slides.length]
+ u.current.value=slides[index]
+ u.fade.value=fade
+ u.brightness.value=night?.48:.86
+}
+function renderFrame(){
  for(const {m,isTV,target} of mirrors){
    const q=m.position
    const nearby=isTV?q.x<3.6?pose.x<3.6:q.x>10.44?pose.x>10.44:pose.x>3.6&&pose.x<10.44:camera.position.distanceToSquared(q)<4.6
@@ -2001,7 +2024,7 @@ function drawScene(t){
  ripples.forEach((q,i)=>{let v=(t*.002+i*.333)%1;q.scale.setScalar(v*3.29)});dirty=true
  }
  for(let b of burners)if(b.fire.visible){b.fire.scale.y=.961+.162*sin(t*.033)+.046*sin(t*.071);dirty=true}
- if(!tour&&mode==='walk'&&room===0&&livingTV.material.map!==slides[(Math.floor(performance.now()/5000)+Number(night))%3])dirty=true
+ updateTelevision(t)
  if(!dirty)return
  dirty=false
  sound?.listen(mode==='walk',pose)
@@ -2031,6 +2054,7 @@ window.onresize=()=>{
  if(compact.matches&&!collapsed)collapse(true);layout()}
 layout(false);environment(false);updateMap();collapse(collapsed);overview()
 Promise.all([...pending,musicReady]).then(()=>{
+ for(const texture of slides)renderer.initTexture(texture)
  // Upload the merged flames and link their shader behind the loading screen.
  for(const b of burners)b.fire.visible=true
  drawScene(performance.now())

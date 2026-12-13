@@ -3,7 +3,7 @@
 function pan(name,zone,originalSeconds,x,z,to,speed,tilt,y,fov,options={}){
  const originalTravel=originalSeconds-.5,sweep=originalTravel*speed
  const travel=Math.round(originalTravel/1.2*20)/20
- const brake=.4,span=travel-brake/2,hold=.8,[dx,dz]=options.drift??[0,0]
+ const brake=.4,span=travel-brake/2,hold=.9,[dx,dz]=options.drift??[0,0]
  function motion(time){
    // Finish braking before the hold begins, at the original endpoint.
    const remaining=Math.max(0,travel-time)

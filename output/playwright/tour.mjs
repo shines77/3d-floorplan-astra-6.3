@@ -186,9 +186,9 @@ for(let t=0;t<duration;t+=.1){
 assert.equal(maxDoors,2)
 assert.deepEqual([...devices],[0,1,2,3,4,5,17])
 const pan=tours['v3.1']
-assert.equal(pan.duration,135.9)
+assert.equal(pan.duration,137.9)
 assert.equal(pan.score.beat,147/160)
-assert.equal(pan.score.bars,37)
+assert.equal(pan.score.bars,38)
 // The original entry sweep covered 23.75° in 4.75 seconds.
 const foyer=pan.sequence[1]
 assert(Math.abs(foyer.travel-4.75/(4/3*.9))<=.025)
@@ -199,7 +199,7 @@ assert.deepEqual(pan.cues().filter(e=>e.id>=0).map(e=>[e.id,e.on]),
  tours['v5.1'].cues().filter(e=>e.id>=0).map(e=>[e.id,e.on]))
 const headings=[4,231,-17,36,-5,81,186,-10,77,67,-65,-60,241,123,92,36,245,218,6,62]
 for(const [index,shot] of pan.sequence.filter(s=>!s.wide).entries()){
- const cut=Math.round((shot.start+shot.seconds)*fps),stop=cut-.8*fps
+ const cut=Math.round((shot.start+shot.seconds)*fps),stop=cut-.9*fps
  const first=pan.sample(stop/fps),last=pan.sample((cut-1)/fps)
  assert(Math.abs(first.pose.yaw*180/Math.PI-headings[index])<1e-8)
  assert.notEqual(pan.sample((stop-1)/fps).pose.yaw,first.pose.yaw)

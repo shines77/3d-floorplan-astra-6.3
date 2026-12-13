@@ -74,7 +74,8 @@ try{
  for(const mode of ['home','plan']){
    await click('#'+mode)
    const box=await read('#fps')
-   assert(box.x<80&&box.y>460&&box.y<(await read('#compass')).y)
+   assert(box.x<80&&box.y>460)
+   assert(box.y+box.height+10<(await read('#compass b')).y)
  }
  await toggleFPS()
  await click('#graphics')
@@ -86,6 +87,9 @@ try{
  await p.selectOption('#rate','30')
  await click('#closeSettings')
  await click('#walk')
+ assert(await p.locator('#resume').isVisible())
+ assert(await p.evaluate(()=>!document.pointerLockElement))
+ await click('#resume')
  await p.waitForFunction(()=>!!document.pointerLockElement)
  for(const locked of [true,false]){
    if(!locked)await p.keyboard.press('Escape')
@@ -108,7 +112,8 @@ try{
    assert.equal(await p.textContent('#'+id+'Value'),'42%')
  }
  await click('#mixToggle')
- await click('#pauseDemo')
+ await click('#film')
+ assert.match(await p.innerText('#pauseDemo'),/继续/)
  const frozen=await now()
  await p.waitForTimeout(360)
  assert.equal(await now(),frozen)
@@ -134,7 +139,7 @@ try{
  const stove=sequence.find(s=>s.actions?.some(([id])=>id===1)).start+2.8
  await seek(stove)
  await p.screenshot({path:'output/playwright/demo.jpg',quality:93})
- await p.keyboard.press('Space');await p.waitForTimeout(430)
+ await click('#film');await p.waitForTimeout(430)
  assert(await now()>stove)
  assert(Math.abs(await p.evaluate(()=>tracks.at(-1).offset)-stove)<.001)
  await seek(68.5);await p.waitForTimeout(350)
@@ -149,7 +154,8 @@ try{
  assert.equal(await p.locator('[data-toggle="0"]').getAttribute('aria-checked'),'true')
  await click('#demo');await seek(duration)
  assert.match(await p.locator('#pauseDemo').innerText(),/重播/)
- await click('#pauseDemo');assert(await now()<2)
+ await click('#film');assert(await now()<2)
+ await p.keyboard.press('Space');assert.match(await p.innerText('#pauseDemo'),/继续/)
  await click('#exitDemo')
  assert(await p.locator('#player').isHidden())
  await p.setViewportSize({width:390,height:844})

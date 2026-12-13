@@ -82,12 +82,13 @@ await click('[data-all="0"]');assert.equal(await p.locator('[data-door].on').cou
 await click('[data-all="1"]');assert.equal(await p.locator('[data-door].on').count(),17)
 await click('#home');await click('#ref');assert(await p.locator('#blueprint').evaluate(el=>el.naturalWidth>0));await click('#close')
 await click('#plan')
-const rect=await p.locator('#walk').boundingBox(),x=rect.x+rect.width/2,y=rect.y+rect.height/2
 await click('#walk')
 const heading=()=>p.locator('#compass').evaluate(el=>parseFloat(el.style.transform.slice(7)))
 const locked=()=>p.evaluate(()=>document.pointerLockElement?.id==='view')
 const pos=()=>p.evaluate(()=>{let l=analyser.context.listener;return [l.positionX.value,l.positionZ.value]})
-await wait(850);assert(await locked())
+await wait(350);assert(!await locked())
+const rect=await p.locator('#resume').boundingBox(),x=rect.x+rect.width/2,y=rect.y+rect.height/2
+await click('#resume');await wait(850);assert(await locked())
 await p.screenshot({path:__dirname+'/walk.jpg',quality:94})
 const crop={x:170,y:170,width:410,height:340}
 const normal=await p.screenshot({clip:crop})
@@ -95,7 +96,7 @@ await p.mouse.wheel(0,110);await wait(900)
 assert(!normal.equals(await p.screenshot({clip:crop})),'Wide zoom should work under pointer lock')
 await p.mouse.wheel(0,-110);await wait(900)
 const before=await heading()
-// Start at the actual walk button, independent of the number of navigation items.
+// Start at the explicit pointer lock button, independent of the number of navigation items.
 await p.mouse.move(x+145,y,{steps:4});await wait(650)
 assert(await heading()<before-10,'Turn right under pointer lock')
 await p.mouse.move(x-100,y,{steps:4});await wait(650)

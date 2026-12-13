@@ -1476,7 +1476,6 @@ $('home').onclick=()=>{doorTab=false;kitchen=false;overview()}
 $('plan').onclick=()=>{doorTab=false;kitchen=false;overview('plan')}
 $('walk').onclick=()=>{
  if(mode!=='walk')enter(kitchen?2:0)
- captureMouse()
 }
 $('resume').onclick=()=>captureMouse()
 $('reset').onclick=reset
@@ -1606,7 +1605,7 @@ view.onpointerup=e=>{
  if(drag&&drag.dist<5&&!drag.pan){
  let it=hit(e.clientX,e.clientY)
  if(it)toggle(it)
- else if(mode!=='walk'){let i=locate(e.clientX,e.clientY);if(i>=0){doorTab=false;kitchen=i===2;enter(i);if(e.pointerType==='mouse')captureMouse()}}
+ else if(mode!=='walk'){let i=locate(e.clientX,e.clientY);if(i>=0){doorTab=false;kitchen=i===2;enter(i)}}
  else if(e.pointerType==='touch')step(.32,0)
  else if(e.pointerType==='mouse')captureMouse()
  }
@@ -1938,6 +1937,7 @@ function present(time,seeking=false){
 }
 $('demo').onclick=startDemo
 $('pauseDemo').onclick=pauseDemo
+$('film').onclick=pauseDemo
 $('exitDemo').onclick=exitDemo
 $('fxSwitch').onclick=$('tourAudio').onclick=()=>{$('sound').click();mixAudio();demoControls()}
 $('seek').oninput=e=>{

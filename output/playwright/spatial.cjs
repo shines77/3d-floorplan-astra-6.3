@@ -6,7 +6,7 @@ const maps=Object.fromEntries(fs.readdirSync('src/maps').map(n=>{
 }))
 const code=esbuild.buildSync({
   stdin:{contents:fs.readFileSync('src/app.js','utf8')+
-    '\nObject.assign(window,{renderer,mirrors,getBuffer:()=>buffer,pass,burners,drawScene,invalidate:()=>dirty=true,space,rooms,passages,animateTo,sequenceItems,sequence,present,sample,duration,moveLeaf,enter,devices,hit,toggle,instruction,entryDoors,getPose:()=>pose,getSound:()=>sound})',
+    '\nObject.assign(window,{renderer,mirrors,livingTV,getBuffer:()=>buffer,pass,burners,drawScene,invalidate:()=>dirty=true,space,rooms,passages,animateTo,sequenceItems,sequence,present,sample,duration,moveLeaf,enter,devices,hit,toggle,instruction,entryDoors,getPose:()=>pose,getSound:()=>sound})',
     resolveDir:require('path').resolve('src')},
   bundle:true,format:'esm',target:'es2022',define:{__HINGES__:JSON.stringify(require('../../tools/hinge-clips.cjs')),__RESIDENCE_MAPS__:JSON.stringify(maps)},write:false
 }).outputFiles[0].text
@@ -301,6 +301,21 @@ const code=esbuild.buildSync({
         }
       }
       check(checks>=17,'Missing door or kitchen cues')
+      // Sample the real TV shader while the camera is fixed. Day starts
+      // a new slide at 6 s. The night fade finishes during the hold.
+      const tv=livingTV.material.uniforms
+      for(const stage of sequence.filter(s=>s.zone===0)){
+        const at=stage.start+stage.seconds-stage.hold
+        present(at+.01,true)
+        const first=tv.current.value,fade=tv.fade.value
+        present(at+.75,true)
+        check(livingTV.visible,'TV hidden during hold')
+        if(stage.night)check(tv.fade.value===1&&fade<1,'Night TV fade froze')
+        else check(tv.previous.value===first&&tv.current.value!==first&&tv.fade.value>0&&tv.fade.value<1,
+          'Day TV did not change while camera held')
+        present(at+.01,true)
+        check(tv.current.value===first&&tv.fade.value===fade,'TV out of sync after seeking')
+      }
       click('#exitDemo')
       check(!audio.playingDoors.size,'Leftover sounds after exit')
       return {levelsDB,checks,programs,pickMs,reachable:rooms.length,obstacles:space.solids.length,ratio,left,right,levels,cutoffs,tails}

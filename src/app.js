@@ -2071,7 +2071,7 @@ function present(time,seeking=false){
  })
  if(time>=duration){tour.paused=true;tour.transport.stop();demoControls()}
  if(changed||seeking||tour.paused)sound?.mix(mute||tour.paused)
- drawScene((s.stage.start+s.sceneTime)*1000)
+ drawScene(time*1000)
  tour.draw(view,s,labels,innerWidth<innerHeight?innerHeight/innerWidth:0,$('blueprint'))
  $('seek').value=time
  const stamp=clockText(time)+' / '+clockText(duration)

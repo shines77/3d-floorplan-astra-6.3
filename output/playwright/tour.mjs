@@ -137,7 +137,9 @@ for(const s of shots){
  assert.equal(s.hold,s.zone===3?0:.8)
  for(let frame=1;frame<s.hold*fps;frame++){
    const p=sample(stop+frame/fps)
-   for(const k of ['pose','sceneTime','tvTime','openings','levels','lights'])assert.deepEqual(p[k],still[k],s.name+' hold '+k)
+   assert.deepEqual(p.pose,still.pose,s.name+' camera moved during hold')
+   assert.equal(p.cameraTime,still.cameraTime)
+   if(s.zone===0)assert.equal(p.tvTime,p.t,'TV clock stalled during hold')
  }
  const arrival=s.pan?stop-2:stop
  if(s.pan){

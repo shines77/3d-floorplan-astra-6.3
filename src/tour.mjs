@@ -187,7 +187,8 @@ export function sample(time,aspect=16/9){
  const index=Math.max(0,sequence.findLastIndex(s=>time>=s.start))
  const stage=sequence[index],{zone,wide,night,seconds,keys,actions,doors}=stage
  const t=time-stage.start,u=clamp(t/seconds)
- const sceneTime=wide?t:Math.min(t,stage.travel??keys.at(-1)[0])
+ // Hold only the camera. Animation and device cues follow the playback clock.
+ const cameraTime=wide?t:Math.min(t,stage.travel??keys.at(-1)[0])
  const levels=new Map(),lights=[],openings=new Map([[7,zone===1?0:1]])
  let pose,detail=''
  if(wide){
@@ -204,20 +205,20 @@ export function sample(time,aspect=16/9){
      detail=lights.length===0?'全屋熄灯':lights.length===12?'全屋亮灯':''
    }
  }else{
-   pose=stage.walk?stage.walk(sceneTime):camera(stage,sceneTime)
+   pose=stage.walk?stage.walk(cameraTime):camera(stage,cameraTime)
    if(night){
      if(t>=1.54)lights.push(zone)
      detail=lights.length?'灯光开启':'灯光关闭'
    }else lights.push(...lightOrder)
    for(const [id,on,off] of actions||[]){
      const speed=id<3?.22:cabinetTravel
-     levels.set(id,{on:sceneTime>=on&&sceneTime<off,v:Math.min(clamp((sceneTime-on)/speed),clamp(1-(sceneTime-off)/speed))})
+     levels.set(id,{on:t>=on&&t<off,v:Math.min(clamp((t-on)/speed),clamp(1-(t-off)/speed))})
    }
-   for(const [id,on,length] of doors||[])openings.set(id,clamp((sceneTime-on)/length))
+   for(const [id,on,length] of doors||[])openings.set(id,clamp((t-on)/length))
  }
  // Show the first TV image on approach, then start its clock in the living room.
- const tvTime=zone===0?sceneTime:stage.joins&&sequence[index+1].zone===0?0:null
- return {stage,index,time,t,sceneTime,tvTime,zone,night:!!night,pose,lights,levels,openings,detail}
+ const tvTime=zone===0?t:stage.joins&&sequence[index+1].zone===0?0:null
+ return {stage,index,time,t,cameraTime,tvTime,zone,night:!!night,pose,lights,levels,openings,detail}
 }
 
 export function cues(){

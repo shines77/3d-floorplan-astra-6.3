@@ -1,0 +1,84 @@
+# 3DSceneStudio Astra
+
+[简体中文](README.md) · **English**
+
+Explore a 154.8 m² apartment built from a [three-bedroom, two-bathroom floor plan](floorplans/三室两厅两卫-尊崇大三居-户型平面图.jpg). Start with a cutaway view, walk into the kitchen and turn on the tap. Step back into the dining room and close the door to hear how the sound changes.
+
+**[Get the offline page](dist/index.html)** · [Original prompt](#original-prompt) · [Build and test](#build-and-test) · [License](LICENSE)
+
+![Daytime cutaway with independent switches for all 12 lighting zones](docs/screenshots/astra-overview.jpg)
+
+## Open the apartment
+
+Save [`dist/index.html`](dist/index.html) to your computer and open it in a modern browser with WebGL 2 support. If your repository viewer shows the source, download the raw file. Everything needed to explore the apartment is in that file. No server, installation or internet connection is required.
+
+The loading screen tracks scene preparation while the music is synthesized locally. The interface is in Simplified Chinese. Choose **自动演示** (guided tour) in the bottom toolbar, or click a room name in **分区照明** (lighting zones) on the right to jump straight in.
+
+## Explore on your own
+
+| Action | Controls |
+| --- | --- |
+| Inspect the layout | In 全屋 (overview), drag to orbit, right-drag to pan and scroll to zoom. Choose 俯视 for a top view or 原图 to inspect the original drawing. Click the drawing to zoom in. |
+| Walk around | Click a room or select 漫游 (walk). Move with WASD or the arrow keys and drag to look around. On touchscreens, drag to look, pinch to zoom and tap empty space to step forward. |
+| Use first-person controls | The pointer starts unlocked. Click 锁定鼠标 to lock it, move the mouse to look around and click or press E to interact with the object under the reticle. Esc releases the pointer. |
+| Open doors and switch lights | Click a door or use 房门 (doors) to cycle through its available positions. Clearance limits how far a door can open. Control the 12 lighting zones individually or together. |
+| Adjust graphics | Open 图像设置 at the top right. Choose from four quality presets, anti-aliasing and texture filtering. High quality and display-paced rendering are the defaults. Fixed limits range from 30 to 240 FPS. Ctrl + F toggles the live counter. |
+
+### Listen from the kitchen
+
+Choose 厨房设备 (kitchen), start the tap and turn your head. Try backing into the dining room. Direction, distance, walls, door positions and room reverberation all affect what you hear. Headphones make the differences easier to pick out.
+
+![Running tap and two lit burners beside the appliance and cabinet controls](docs/screenshots/astra-kitchen.jpg)
+
+Select the sink, cooktop or refrigerator for a closer view. Both burners, the refrigerator door and 17 kitchen cabinet doors operate independently. The shoe and storage cabinets in the entryway are under 房门 (doors).
+
+### Watch the day turn to night
+
+The **2 minute 27 second** tour has 25 stages. It starts above the apartment, visits each room and demonstrates the kitchen controls. At night the rooms light up in sequence. The closing shot returns to a daylight view from above and fades into the original plan.
+
+![Stage 19 of the tour with the living room illuminated at night, TV on and player controls visible](docs/screenshots/astra-night.jpg)
+
+- Click the picture or press Space to pause and resume. Drag the timeline to seek. The music follows the playhead.
+- Mute or adjust music and effects separately. The living room TV crossfades to a new image every 2 seconds during both day and night tour shots, and every 2.5 seconds in walk mode.
+- In fullscreen, Esc leaves fullscreen while the tour continues. Press Esc again or select 退出 to restore the previous view and device settings.
+
+## Build and test
+
+Development requires Node.js 18 or later and npm. The browser tests use a local installation of Microsoft Edge. Run these commands from the repository root. On Windows PowerShell you can use `npm.cmd` in place of `npm`.
+
+```sh
+npm ci
+npm run build
+```
+
+The [build script](build.cjs) uses esbuild to bundle Three.js, scene code, the interface, textures and the source plan into `dist/index.html`. Edit the files under [src/](src/) and rebuild to update the offline page.
+
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Check lighting, appliances, navigation, doors and the mobile layout |
+| `npm run test:tour` | Check the timeline, playback, audio sync, frame pacing and export overlays |
+| `npm run test:spatial` | Check collisions, room access, reflections, burner ignition and spatial audio |
+| `npm run screenshots` | Use Edge and FFmpeg to regenerate the three [856×480 UI screenshots](docs/screenshots/) |
+| `npm run video` | Export and validate the MP4 with Edge WebCodecs, FFmpeg and ffprobe |
+
+Video export requires H.264 encoding in Edge and both FFmpeg and ffprobe on your PATH. The exporter samples the timeline frame by frame to produce a **1920×1080, 30 FPS** MP4 with stereo audio. The top-right badge shows the encoded frame rate. Tests can also display a frame number. Back up any existing file at the default destination before exporting to `output/尊崇大三居-自动演示-v3-1080p30.mp4`.
+
+Technical notes in Chinese cover [frame pacing and camera motion](docs/frame-pacing.md) and [materials and window views](docs/materials.md).
+
+## Original prompt
+
+Source credit goes to [光年外的Ping@xxuln1](https://x.com/xxuln1/status/2131704883510202865). The [original floor plan](floorplans/三室两厅两卫-尊崇大三居-户型平面图.jpg) is stored under `floorplans/`. The scene is a design visualization. Verify dimensions against the actual property.
+
+```text
+根据这张户型平面图，帮我生成一个3D的现代风的HTML文件，配音效，要可交互，发挥你最大的能力做的逼真一些，把控好每一处细节，各区域灯光独立控制，厨房水龙头可开关，燃气灶可开关，冰箱可开关，橱柜都可打开。
+```
+
+**English translation**
+
+> Use this floor plan to create an interactive HTML file showing a modern 3D interior with sound effects. Make it as realistic as you can and pay attention to every detail. Give each area independent lighting controls. Let me turn the kitchen tap and gas burners on and off, open and close the refrigerator, and open every cabinet.
+
+## License and credits
+
+Original project contributions are licensed under [Creative Commons Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/). See [LICENSE](LICENSE) for the full terms. When sharing, give credit, include the license link and indicate any changes. Share adaptations under the same terms.
+
+Third-party materials retain their respective terms. Rights to the quoted prompt and the supplied floor plan remain with their respective owners. Textures and panoramas come from [Poly Haven](https://polyhaven.com/license) under CC0. [Three.js](https://github.com/mrdoob/three.js/blob/r180/LICENSE) is MIT-licensed and its notice is embedded in the offline page.

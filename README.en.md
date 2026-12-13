@@ -94,5 +94,5 @@ Third-party materials retain their respective terms. Rights to the quoted prompt
 
 ## Project Repositories
 
-- [https://github.com/shines77/3d-floorplan-astra-6.3](https://github.com/shines77/3d-floorplan-astra-6.3)
-- [https://gitee.com/shines77/3d-floorplan-astra-6.3](https://gitee.com/shines77/3d-floorplan-astra-6.3)
+- `GitHub`: [https://github.com/shines77/3d-floorplan-astra-6.3](https://github.com/shines77/3d-floorplan-astra-6.3)
+- `Gitee` : [https://gitee.com/shines77/3d-floorplan-astra-6.3](https://gitee.com/shines77/3d-floorplan-astra-6.3)

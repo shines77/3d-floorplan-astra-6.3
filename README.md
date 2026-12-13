@@ -90,5 +90,5 @@ npm run build
 
 ## 项目仓库
 
-- [https://github.com/shines77/3d-floorplan-astra-6.3](https://github.com/shines77/3d-floorplan-astra-6.3)
-- [https://gitee.com/shines77/3d-floorplan-astra-6.3](https://gitee.com/shines77/3d-floorplan-astra-6.3)
+- `GitHub`：[https://github.com/shines77/3d-floorplan-astra-6.3](https://github.com/shines77/3d-floorplan-astra-6.3)
+- `Gitee` ：[https://gitee.com/shines77/3d-floorplan-astra-6.3](https://gitee.com/shines77/3d-floorplan-astra-6.3)

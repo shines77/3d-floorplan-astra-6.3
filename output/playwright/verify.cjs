@@ -23,7 +23,7 @@ await p.addInitScript(()=>{
 })
 const wait=ms=>p.waitForTimeout(ms),shot=async n=>{await p.mouse.move(15,18);await wait(900);await p.screenshot({path:__dirname+'/'+n+'.jpg',quality:94})}
 const click=s=>p.locator(s).click({timeout:6000}),audio=()=>p.evaluate(()=>{let x=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(x);return Math.max(...x.map(Math.abs))})
-await p.goto(pathToFileURL(path.resolve('index.html')).href)
+await p.goto(pathToFileURL(path.resolve('dist/index.html')).href)
 await p.locator('#loading').waitFor({state:'hidden',timeout:30000})
 await shot('overview')
 // Exercise shallow orbits past the low wall returns, then compare the settled image.

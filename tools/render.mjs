@@ -14,7 +14,7 @@ try{
  page.on('pageerror',e=>console.error(e))
  page.on('console',msg=>{if(msg.type()==='log')console.log(msg.text())})
  await page.exposeFunction('savePacket',base64=>writeSync(fd,Buffer.from(base64,'base64')))
- await page.goto(pathToFileURL(resolve('index.html')).href)
+ await page.goto(pathToFileURL(resolve('dist/index.html')).href)
  await page.waitForSelector('#loading',{state:'hidden'})
  await page.click('#demo')
  await page.click('#pauseDemo')

@@ -2,7 +2,7 @@
   "name": "3dscenestudio-astra",
   "version": "1.0.0",
   "description": "尊崇大三居 · 离线 3D 住宅漫游",
-  "main": "index.html",
+  "main": "dist/index.html",
   "scripts": {
     "test": "node output/playwright/verify.cjs",
     "test:tour": "node output/playwright/tour.mjs",

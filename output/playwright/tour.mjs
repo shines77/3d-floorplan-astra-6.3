@@ -83,7 +83,7 @@ try{
      return start.call(this,at,offset,...rest)
    }
  })
- await p.goto(pathToFileURL(resolve('index.html')).href)
+ await p.goto(pathToFileURL(resolve('dist/index.html')).href)
  await p.waitForSelector('#loading',{state:'hidden'})
  const read=selector=>p.locator(selector).boundingBox()
  const toggleFPS=async()=>{

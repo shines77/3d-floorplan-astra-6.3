@@ -1,6 +1,6 @@
 # 室内材质与窗景资源
 
-`src/maps` 中的贴图来自 [Poly Haven](https://polyhaven.com/license)，采用 CC0 许可。构建时将贴图连同渲染代码和户型原图嵌入 `index.html`。本地打开不需要访问素材站。
+`src/maps` 中的贴图来自 [Poly Haven](https://polyhaven.com/license)，采用 CC0 许可。构建时将贴图连同渲染代码和户型原图嵌入 `dist/index.html`。本地打开不需要访问素材站。
 
 | 文件前缀 | 原资产 | 用途 |
 | --- | --- | --- |

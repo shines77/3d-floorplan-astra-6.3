@@ -4,7 +4,7 @@
 
 Explore a 154.8 m² apartment built from a [three-bedroom, two-bathroom floor plan](floorplans/三室两厅两卫-尊崇大三居-户型平面图.jpg). Start with a cutaway view, walk into the kitchen and turn on the tap. Step back into the dining room and close the door to hear how the sound changes.
 
-**[Get the offline page](dist/index.html)** · [Original prompt](#original-prompt) · [Build and test](#build-and-test) · [License](LICENSE)
+**[Get the offline page](dist/index.html)** · [Original prompt](#original-prompt) · [Prompt history](docs/prompt-logs.md) · [Build and test](#build-and-test) · [License](LICENSE)
 
 ## Floor plan
 
@@ -21,6 +21,10 @@ Source credit goes to [光年外的Ping@xxuln1](https://x.com/xxuln1/status/2131
 **English translation**
 
 > Use this floor plan to create an interactive HTML file showing a modern 3D interior with sound effects. Make it as realistic as you can and pay attention to every detail. Give each area independent lighting controls. Let me turn the kitchen tap and gas burners on and off, open and close the refrigerator, and open every cabinet.
+
+## Prompt history
+
+How did one floor plan lead to two camera styles, Walkthrough and Panning? **[Read the prompts and conversations behind the project (in Chinese)](docs/prompt-logs.md)** to see how feedback shaped the visuals, sound effects and camera movement, down to the 0.9-second hold at the end of each pan.
 
 ## In the browser
 

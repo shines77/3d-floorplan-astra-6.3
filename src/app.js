@@ -5,6 +5,7 @@ import {PointerMotion} from './motion.mjs'
 import {graphics} from './graphics.mjs'
 import {panorama} from './gallery.mjs'
 import {projector} from './film.mjs'
+import {createRoomLabels} from './room-labels.mjs'
 import {ApartmentAudio} from './audio.mjs'
 import {Occluders} from './picking.mjs'
 import {WalkSpace} from './navigation.mjs'
@@ -1312,6 +1313,7 @@ let shade=new T.Mesh(new T.PlaneGeometry(16,16),new T.MeshBasicMaterial({map:tex
 shade.renderOrder=-1;shade.position.set(7.2,-.25,5);shade.rotation.x=-pi/2;scene.add(shade)
 
 const paths={
+tag:'M3 3h9l9 9-9 9-9-9zM8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3',
 music:'M9 18V6l11-2v12M9 9l11-2M9 18a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0M20 16a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0',
 graphics:'M3 4h18v13H3ZM8 21h8m-4-4v4M6 13l4-5 3 3 2-2 3 4',
 play:'M6 4l13 8-13 8z',pause:'M8 5v14M16 5v14',
@@ -1384,6 +1386,7 @@ function toast(text){
 // View and input
 const compact=matchMedia('(max-width:820px),(max-height:570px)')
 let doorTab=false,night=false,kitchen=false,mode='home',room=0,angle=0,collapsed=compact.matches,dirty=true
+const roomLabels=createRoomLabels(rooms,icon,()=>{dirty=true})
 const exterior=[photo('day'),photo('night')]
 // Use the skyline band on both facades.
 const skyline=new T.Mesh(new T.CylinderGeometry(45,45,104,128,1,true),new T.ShaderMaterial({
@@ -1435,6 +1438,7 @@ function walkFov(base){
 }
 function layout(refit=true){
  W=innerWidth;Ht=innerHeight
+ roomLabels.resize()
  // A tall phone would crop both ends of a kitchen close-up. Compose a wide shot within the player.
  const upright=tour&&W<Ht
  if(upright)Ht=Math.round(W*.71)
@@ -1991,6 +1995,7 @@ $('tourFull').onclick=async()=>{
 }
 document.addEventListener('fullscreenchange',fullControl)
 function refreshLanguage(){
+ roomLabels.translate();dirty=true
  $('sound').title=tr(mute?'开启音效':'关闭音效')
  $('tip').hidden=$('toast').hidden=true
  if(trackMessage)musicStatus(trackMessage.message,trackMessage.ready,trackMessage.values)
@@ -2179,6 +2184,7 @@ function drawScene(t){
  camera.updateProjectionMatrix()
  $('compass').style.transform='rotate('+((mode==='walk'?-yaw:yaw)*180/pi)+'deg)'
  renderFrame();display.rendered()
+ if(!tour&&mode!=='walk')roomLabels.draw(camera,W,Ht)
  if(locked()){
  const item=hit(W/2,Ht/2)
  $('aim').classList.toggle('hot',!!item)

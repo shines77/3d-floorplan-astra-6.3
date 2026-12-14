@@ -28,7 +28,7 @@ How did one floor plan lead to two camera styles, Walkthrough and Panning? **[Re
 
 ## In the browser
 
-![Daytime cutaway with independent switches for all 12 lighting zones](screenshots/astra-overview.en.jpg)
+![Daytime overview with room labels matching the 12 lighting zones on the right](screenshots/astra-overview.en.jpg)
 
 ## Open the apartment
 
@@ -43,6 +43,7 @@ The loading screen tracks scene preparation while the music is synthesized local
 | Action | Controls |
 | --- | --- |
 | Inspect the layout | In **Overview**, drag to orbit, right-drag to pan and scroll to zoom. Choose **Top view** for a top view or **Plan** to inspect the original drawing. Click the drawing to zoom in. |
+| Show room names | **Overview** and **Top view** show all 12 room labels by default. Use the **Room labels** switch in the upper left to hide or show them in both views. Your browser remembers the setting when local storage is available. |
 | Walk around | Click a room or select **Walk**. Move with WASD or the arrow keys and drag to look around. On touchscreens, drag to look, pinch to zoom and tap empty space to step forward. |
 | Use first-person controls | The pointer starts unlocked. Click **Lock pointer** to lock it, move the mouse to look around and click or press E to interact with the object under the reticle. Esc releases the pointer. |
 | Open doors and switch lights | Click a door or use **Doors** to cycle through its available positions. Clearance limits how far a door can open. Control the 12 lighting zones individually or together. |

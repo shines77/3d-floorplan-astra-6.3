@@ -16,6 +16,7 @@
 - [build.cjs](build.cjs) 使用 esbuild 将前端脚本、[界面模板](src/view.html)、[户型原图](floorplans/三室两厅两卫-尊崇大三居-户型平面图.jpg) 和 [材质贴图](src/maps/) 打包到 HTML。
 - [src/app.js](src/app.js) 管理分阶段加载、Three.js 场景、灯光、镜面、设备与交互。[graphics.mjs](src/graphics.mjs) 管理画质和 FPS，[motion.mjs](src/motion.mjs) 处理指针输入与镜头平滑，[gallery.mjs](src/gallery.mjs) 生成电视画面。
 - [i18n.mjs](src/i18n.mjs) 管理简体中文和英文界面、交互提示与演示字幕。手动选择优先，否则按浏览器首选语言显示简体中文或英文。新增文案同步维护英文翻译，保留原始户型图及场景数据。
+- [room-labels.mjs](src/room-labels.mjs) 管理全屋与俯视视图的房间标签、位置投影、重叠避让和显示偏好。
 - [navigation.mjs](src/navigation.mjs) 与 [picking.mjs](src/picking.mjs) 处理碰撞及拾取遮挡。[audio.mjs](src/audio.mjs) 与 [acoustics.mjs](src/acoustics.mjs) 处理 Web Audio 音效和空间传播。
 - [tour.mjs](src/tour.mjs) 管理两版共用的 25 阶段演示和默认漫游版 v5.1，[pan-tour.mjs](src/pan-tour.mjs) 定义横摇版 v3.1 的起止角度、角速度和 0.9 秒定格。定格只停相机。[film.mjs](src/film.mjs) 合成画面与字幕，[music.mjs](src/music.mjs) 管理播放时钟，[score.mjs](src/score.mjs) 按版本合成配乐。
 - [tools/](tools/) 包含逐帧导出、配乐混音和视频编码脚本。[export-paths.mjs](tools/export-paths.mjs) 定义版本和输出路径。`.cache/` 存放临时文件，`output/` 存放本地成片与 [Playwright 脚本及测试截图](output/playwright/)。
